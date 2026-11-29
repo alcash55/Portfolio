@@ -35,6 +35,7 @@ export function Certificates() {
       title={CHAPTER.title}
       overline={CHAPTER.overline}
       heading={CHAPTER.heading}
+      textFirstOnPhone
       figure={
         <PhotoCarousel
           fig={CHAPTER.fig}
