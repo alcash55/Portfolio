@@ -120,24 +120,6 @@ test.describe('contact form', () => {
   });
 });
 
-test.describe('experience and education on a phone', () => {
-  test.use({ viewport: VIEWPORTS.phone });
-
-  test('each chapter shows its text above its figure', async ({ page }) => {
-    await page.goto('/');
-    for (const id of ['experience', 'ncr-voyix', 'ncr-store-health', 'education', 'certificates']) {
-      const chapter = page.locator(`#${id}`);
-      const [prose, figure] = await Promise.all([
-        chapter.locator('.prose').boundingBox(),
-        chapter.locator('figure').first().boundingBox(),
-      ]);
-      expect(figure!.y, `#${id} figure starts below the text`).toBeGreaterThanOrEqual(
-        prose!.y + prose!.height,
-      );
-    }
-  });
-});
-
 test.describe('experience and education', () => {
   test.use({ viewport: VIEWPORTS.desktop });
 

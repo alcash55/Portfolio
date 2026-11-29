@@ -10,7 +10,6 @@ export function Education() {
       title={EDUCATION.title}
       overline={EDUCATION.overline}
       heading={EDUCATION.heading}
-      textFirstOnPhone
       figure={
         <PhotoCarousel
           fig={EDUCATION.fig}

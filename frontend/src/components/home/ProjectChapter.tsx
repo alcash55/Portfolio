@@ -15,7 +15,6 @@ export function ProjectChapter({ spec, figure }: { spec: ProjectChapterSpec; fig
       overline={spec.overline}
       heading={spec.heading}
       reverse={spec.reverse}
-      textFirstOnPhone={spec.textFirstOnPhone}
       big={spec.big}
       figure={
         <Fig n={spec.fig.n} label={spec.fig.label} caption={spec.fig.caption} meta={spec.fig.meta}>

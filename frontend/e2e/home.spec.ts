@@ -200,6 +200,33 @@ test.describe('home on a phone and a small tablet', () => {
         await expect(golem.getByRole('link', { name: 'Read the write-up' })).toBeVisible();
       });
 
+      test('shows the text of every chapter above its figure', async ({ page }) => {
+        await page.goto('/');
+        const chapters = await page.locator('.chapter .pair:has(> figure)').evaluateAll((pairs) =>
+          pairs.map((pair) => {
+            const prose = pair.querySelector(':scope > .prose')!.getBoundingClientRect();
+            const figure = pair.querySelector(':scope > figure')!.getBoundingClientRect();
+            return {
+              id: pair.closest('section')!.id,
+              figureBelowTextBy: figure.top - prose.bottom,
+            };
+          }),
+        );
+        // Guards the selector: a markup change must not leave this checking nothing.
+        expect(chapters.map((c) => c.id)).toEqual(
+          expect.arrayContaining([
+            ...PROJECT_CHAPTERS.map((spec) => spec.anchor ?? spec.id),
+            'experience',
+            'education',
+            'certificates',
+          ]),
+        );
+        expect(
+          chapters.filter((c) => c.figureBelowTextBy < 0),
+          'chapters with the figure above the text',
+        ).toEqual([]);
+      });
+
       test('keeps the play link off the write-up too', async ({ page }) => {
         await page.goto('/projects/golem-miners');
         await expect(page.getByRole('link', { name: /Play/ })).toBeHidden();

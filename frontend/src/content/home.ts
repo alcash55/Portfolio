@@ -136,8 +136,6 @@ export interface ProjectChapterSpec {
   readonly fig: FigSpec;
   /** True when the figure sits on the left. */
   readonly reverse: boolean;
-  /** With `reverse`, a phone still reads the prose first. */
-  readonly textFirstOnPhone?: boolean;
   /** Tall chapters get extra room so the figure can stay in view. */
   readonly big: boolean;
 }
@@ -229,7 +227,6 @@ export const PROJECT_CHAPTERS: readonly ProjectChapterSpec[] = [
     ],
     fig: { n: 4, label: 'Actions', caption: 'JavaScript, GitHub Actions, Bun, Vitest' },
     reverse: true,
-    textFirstOnPhone: true,
     big: true,
   },
   {
