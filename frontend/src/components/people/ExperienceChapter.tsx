@@ -30,6 +30,7 @@ export function ExperienceChapter({ spec, figure }: ExperienceChapterProps) {
       overline={spec.overline}
       heading={spec.heading}
       reverse={spec.reverse}
+      textFirstOnPhone
       big
       figure={
         <Fig n={spec.fig.n} label={spec.fig.label} caption={spec.fig.caption} meta={spec.fig.meta}>
