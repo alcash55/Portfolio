@@ -19,7 +19,7 @@ export interface ChapterProps {
   heading: string;
   /** Figure first on a desktop, prose second. */
   reverse?: boolean;
-  /** With `reverse`, the figure leads from 900px only. On a phone the prose comes first. */
+  /** On a phone the prose comes first. A reversed chapter still leads with its figure from 900px. */
   textFirstOnPhone?: boolean;
   /** Recordings and diagrams: the figure takes the wider column. */
   big?: boolean;
@@ -36,9 +36,9 @@ function columnsFor(reverse: boolean, big: boolean): PairColumns {
   return reverse ? 'mediaReversed' : 'media';
 }
 
-// The figure comes after the prose in the markup, so it leads on a phone by ordering it first.
-// A reversed chapter also leads with it on a desktop. It targets the <figure> that Fig renders,
-// which is another component's output.
+// The figure comes after the prose in the markup, so it leads only where it is ordered first:
+// on a phone by default, and at every width in a reversed chapter. It targets the <figure> that
+// Fig renders, which is another component's output.
 const FIGURE_FIRST = {
   phone: 'max-[900px]:[&>figure]:order-first',
   always: '[&>figure]:order-first',
@@ -67,11 +67,9 @@ export function Chapter({
   figure,
 }: ChapterProps) {
   const headingId = `c${n}-h`;
-  const pairClass = [
-    PAIR,
-    PAIR_COLUMNS[columnsFor(reverse, big)],
-    reverse ? (textFirstOnPhone ? FIGURE_FIRST.desktop : FIGURE_FIRST.always) : FIGURE_FIRST.phone,
-  ].join(' ');
+  let figureOrder: string = reverse ? FIGURE_FIRST.always : FIGURE_FIRST.phone;
+  if (textFirstOnPhone) figureOrder = reverse ? FIGURE_FIRST.desktop : '';
+  const pairClass = [PAIR, PAIR_COLUMNS[columnsFor(reverse, big)], figureOrder].join(' ');
   return (
     <section
       className={extra ? `${CHAPTER} ${extra}` : CHAPTER}
