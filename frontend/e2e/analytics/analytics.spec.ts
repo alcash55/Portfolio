@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import type { Page, Request } from '@playwright/test';
+import { fillForm, ok, send, stubContact } from '../contactStub';
 import { expect, test } from '../fixtures';
 import { watchForSdk } from '../sdkSpy';
 
@@ -28,6 +30,23 @@ function decode(request: Request): CapturedEvent[] {
   );
 }
 
+/**
+ * The project settings the ingest host would answer with. It asks for more than the site
+ * wants, request bodies and headers, so a test shows the site's own refusal holds.
+ */
+const REMOTE_CONFIG = {
+  sessionRecording: {
+    endpoint: '/s/',
+    consoleLogRecordingEnabled: true,
+    networkPayloadCapture: { recordBody: true, recordHeaders: true, capturePerformance: true },
+  },
+  heatmaps: true,
+  captureDeadClicks: true,
+  autocaptureExceptions: true,
+  capturePerformance: { web_vitals: true, network_timing: true },
+  hasFeatureFlags: false,
+};
+
 /** Answers every PostHog host, records what the page sends, and sends nothing onward. */
 async function interceptPostHog(page: Page, { automated = false } = {}) {
   // Playwright drives the browser, so it reports navigator.webdriver and a HeadlessChrome
@@ -43,9 +62,34 @@ async function interceptPostHog(page: Page, { automated = false } = {}) {
   const hosts: string[] = [];
   await page.route('**/*.posthog.com/**', async (route) => {
     const request = route.request();
-    hosts.push(new URL(request.url()).host);
+    const { host, pathname } = new URL(request.url());
+    hosts.push(host);
     if (request.method() === 'POST') events.push(...decode(request));
-    await route.fulfill({ status: 200, json: { status: 1 } });
+    if (pathname === '/array/phc_testtoken/config') {
+      // The SDK reads this one across origins, so the browser wants the CORS header.
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*' },
+        json: REMOTE_CONFIG,
+      });
+    } else if (pathname.startsWith('/static/')) {
+      // The recorder and the other extensions, served from the installed package.
+      const name = pathname.split('/').pop() ?? '';
+      let body = await readFile(`node_modules/posthog-js/dist/${name}`, 'utf8');
+      if (name === 'lazy-recorder.js') {
+        // The recorder never captures requests on localhost. Lift that, so the tests see
+        // what the live site would send. An SDK upgrade that moves the check fails here.
+        const localhostCheck = '||this._forceAllowLocalhostNetworkCapture)';
+        expect(body).toContain(localhostCheck);
+        body = body.replace(localhostCheck, '||!0)');
+      }
+      await route.fulfill({ status: 200, contentType: 'text/javascript', body });
+    } else if (pathname.endsWith('.js')) {
+      // No script version of the config, so the SDK falls back to the JSON one.
+      await route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
+    } else {
+      await route.fulfill({ status: 200, json: { status: 1 } });
+    }
   });
   return { events, hosts };
 }
@@ -66,6 +110,41 @@ const ours = (events: CapturedEvent[]) =>
 const pageviewUrls = (events: CapturedEvent[]) =>
   named(events, '$pageview').map((e) => e.properties.$current_url);
 
+/** Everything the page sent, with the recorder's gzipped fields opened back into text. */
+function readable(value: unknown): string {
+  if (typeof value === 'string') {
+    if (!value.startsWith('\x1f\x8b')) return value;
+    return readable(JSON.parse(gunzipSync(Buffer.from(value, 'latin1')).toString('utf8')));
+  }
+  if (typeof value !== 'object' || value === null) return String(value);
+  return Object.values(value).map(readable).join('\n');
+}
+
+/** The recorder holds its first chunk until something happens on the page, so scroll. */
+async function recordingStarts(page: Page, events: CapturedEvent[]) {
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, 100);
+        return named(events, '$snapshot').length;
+      },
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(0);
+}
+
+/** The automatic events the site asks for. Anything else is a setting that slipped on. */
+const AUTOMATIC = [
+  '$pageview',
+  '$pageleave',
+  '$snapshot',
+  '$web_vitals',
+  '$$heatmap',
+  '$dead_click',
+  '$rageclick',
+  '$exception',
+];
+
 test.describe('analytics with a token', () => {
   test('records a pageview for the first load', async ({ page, baseURL }) => {
     const { events } = await interceptPostHog(page);
@@ -77,14 +156,16 @@ test.describe('analytics with a token', () => {
     const [pageview] = named(events, '$pageview');
     expect(pageview?.properties.token).toBe('phc_testtoken');
     // The SDK arrived as its own script after the page, not inside the main bundle.
-    expect(sdkScripts).toHaveLength(1);
+    // Its extensions come from the PostHog host afterwards.
+    expect(sdkScripts.filter((url) => url.startsWith(`${baseURL}/`))).toHaveLength(1);
   });
 
   test('stores nothing on the visitor device', async ({ page, context }) => {
     const { events } = await interceptPostHog(page);
 
     await page.goto('/');
-    await expect.poll(() => events.length, { timeout: 15_000 }).toBeGreaterThan(0);
+    // Wait for the recorder too: it is the part most likely to write to storage.
+    await recordingStarts(page, events);
 
     expect(await context.cookies()).toEqual([]);
     const stored = await page.evaluate(() => ({
@@ -103,7 +184,38 @@ test.describe('analytics with a token', () => {
       .click();
     await expect.poll(() => named(events, '$pageview').length, { timeout: 15_000 }).toBe(2);
 
-    expect(ours(events).map((e) => e.event)).toEqual(['$pageview', 'project_opened', '$pageview']);
+    const sent = ours(events).map((e) => e.event);
+    expect(sent.filter((name) => !name.startsWith('$'))).toEqual(['project_opened']);
+    expect(sent.filter((name) => name.startsWith('$') && !AUTOMATIC.includes(name))).toEqual([]);
+  });
+
+  test('records the session without anything typed into the contact form', async ({ page }) => {
+    const { events } = await interceptPostHog(page);
+    await stubContact(page, ok);
+    await page.goto('/contact');
+    await recordingStarts(page, events);
+
+    await fillForm(page);
+    await send(page).click();
+    const thanks = page.getByText(/^Thanks for writing/);
+    await expect(thanks).toContainText('ada@example.com');
+    // A click that does nothing reports the element it landed on, text included.
+    await thanks.click({ position: { x: 5, y: 5 } });
+    await thanks.getByText('ada@example.com').click();
+
+    // The confirmation reaching the recording shows it covers the moment after sending.
+    const recording = () => readable(named(events, '$snapshot').map((e) => e.properties));
+    await expect.poll(recording, { timeout: 15_000 }).toContain('Thanks for writing');
+    await expect
+      .poll(() => named(events, '$dead_click').length, { timeout: 15_000 })
+      .toBeGreaterThan(0);
+    // Leaving flushes whatever is still buffered.
+    await page.goto('about:blank');
+
+    const everything = readable(events);
+    for (const typed of ['Ada Lovelace', 'ada@example.com', 'Hello there.']) {
+      expect(everything, `"${typed}" must stay in the browser`).not.toContain(typed);
+    }
   });
 
   test('records a pageview and a project open for a client-side navigation', async ({
@@ -234,8 +346,13 @@ test.describe('analytics with a token', () => {
 });
 
 test.describe('traffic type', () => {
+  // Recording chunks carry no registered properties, so they hold no label.
   const trafficTypes = (events: CapturedEvent[]) => [
-    ...new Set(ours(events).map((e) => e.properties.traffic_type)),
+    ...new Set(
+      ours(events)
+        .filter((e) => e.event !== '$snapshot')
+        .map((e) => e.properties.traffic_type),
+    ),
   ];
 
   test('labels an ordinary visit as a visitor', async ({ page }) => {

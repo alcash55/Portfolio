@@ -158,7 +158,13 @@ describe('ContactForm', () => {
 
     const heading = await screen.findByRole('heading', { name: 'Message sent.' });
     expect(heading).toHaveFocus();
-    expect(screen.getByText('Thanks for writing. I will reply to ada@example.com.')).toBeVisible();
+    const address = screen.getByText('ada@example.com');
+    expect(address.parentElement).toHaveTextContent(
+      'Thanks for writing. I will reply to ada@example.com.',
+    );
+    expect(address.parentElement).toBeVisible();
+    // PostHog leaves anything with this class out of recordings and click events.
+    expect(address).toHaveClass('ph-no-capture');
     expect(screen.queryByRole('textbox', { name: /^Name/ })).not.toBeInTheDocument();
   });
 

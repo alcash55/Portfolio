@@ -85,25 +85,29 @@ describe('with a token', () => {
         // The three named events and the pageview are the whole vocabulary.
         autocapture: false,
         capture_pageview: false,
-        capture_pageleave: false,
+        capture_pageleave: true,
         // Automated browsers must reach the dashboard to be labeled `ai` there.
         opt_out_useragent_filter: true,
       }),
     );
   });
 
-  it('keeps session recording and other extras off', async () => {
+  it('records sessions with every input masked, and captures heatmaps, errors and web vitals', async () => {
     const { analytics, sdk, runIdle } = setup();
     analytics.start();
     await runIdle();
     const config = sdk.init.mock.calls[0]?.[1];
+    // The recorder waits for the project settings, which this flag would stop it fetching.
+    expect(config).not.toHaveProperty('advanced_disable_flags');
     expect(config).toMatchObject({
-      disable_session_recording: true,
+      disable_session_recording: false,
+      session_recording: { maskAllInputs: true, recordBody: false, recordHeaders: false },
+      capture_heatmaps: true,
+      capture_dead_clicks: true,
+      capture_exceptions: true,
+      capture_performance: { web_vitals: true },
       disable_surveys: true,
-      capture_dead_clicks: false,
-      capture_heatmaps: false,
-      capture_exceptions: false,
-      advanced_disable_flags: true,
+      advanced_disable_feature_flags: true,
     });
   });
 
