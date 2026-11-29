@@ -17,7 +17,11 @@ describe('ExperienceChapter', () => {
     );
     expect(within(region).getByText('NCR Voyix · 4/2023 to 6/2024')).toBeInTheDocument();
     expect(within(region).getByText('Software Engineer II')).toBeInTheDocument();
-    expect(within(region).getByText(/navigation for 2,300\+ pages/)).toBeInTheDocument();
+    expect(
+      within(region).getByText(
+        /^Redesigned and rebuilt .*navigation for 2,300\+ pages across 23 products\. Built a GitHub Actions pipeline/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('links the write-up to the experience page and says the code belongs to NCR', async () => {
