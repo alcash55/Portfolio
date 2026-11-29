@@ -17,10 +17,8 @@ export interface ChapterProps {
   title: string;
   overline: string;
   heading: string;
-  /** Figure first on a desktop, prose second. */
+  /** Figure on the left from 900px. Stacked below that, the prose always comes first. */
   reverse?: boolean;
-  /** With `reverse`, the figure leads from 900px only. On a phone the prose comes first. */
-  textFirstOnPhone?: boolean;
   /** Recordings and diagrams: the figure takes the wider column. */
   big?: boolean;
   /** Extra class names for the section, for example a chapter's own layout hook. */
@@ -36,14 +34,10 @@ function columnsFor(reverse: boolean, big: boolean): PairColumns {
   return reverse ? 'mediaReversed' : 'media';
 }
 
-// The figure comes after the prose in the markup, so it leads on a phone by ordering it first.
-// A reversed chapter also leads with it on a desktop. It targets the <figure> that Fig renders,
-// which is another component's output.
-const FIGURE_FIRST = {
-  phone: 'max-[900px]:[&>figure]:order-first',
-  always: '[&>figure]:order-first',
-  desktop: 'min-[900px]:[&>figure]:order-first',
-} as const;
+// The figure comes after the prose in the markup, so a reversed chapter has to order it first once
+// the two sit side by side. It targets the <figure> that Fig renders, which is another
+// component's output.
+const REVERSED = 'min-[900px]:[&>figure]:order-first';
 
 /**
  * One chapter of the home page: prose on one side, a figure on the other.
@@ -60,18 +54,15 @@ export function Chapter({
   overline,
   heading,
   reverse = false,
-  textFirstOnPhone = false,
   big = false,
   className: extra,
   children,
   figure,
 }: ChapterProps) {
   const headingId = `c${n}-h`;
-  const pairClass = [
-    PAIR,
-    PAIR_COLUMNS[columnsFor(reverse, big)],
-    reverse ? (textFirstOnPhone ? FIGURE_FIRST.desktop : FIGURE_FIRST.always) : FIGURE_FIRST.phone,
-  ].join(' ');
+  const pairClass = [PAIR, PAIR_COLUMNS[columnsFor(reverse, big)], reverse ? REVERSED : ''].join(
+    ' ',
+  );
   return (
     <section
       className={extra ? `${CHAPTER} ${extra}` : CHAPTER}
