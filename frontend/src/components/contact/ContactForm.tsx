@@ -138,7 +138,10 @@ export function ContactForm({ deps }: { deps?: SendDeps }) {
         <h3 className={HEADING} tabIndex={-1} ref={focusOnMount}>
           Message sent.
         </h3>
-        <p className="wrap-anywhere">Thanks for writing. I will reply to {sentTo}.</p>
+        <p className="wrap-anywhere">
+          {/* Keeps the address out of session recordings and click events. */}
+          Thanks for writing. I will reply to <span className="ph-no-capture">{sentTo}</span>.
+        </p>
         <button type="button" className={`${BUTTON} ${BUTTON_SECONDARY}`} onClick={sendAnother}>
           Send another message
         </button>
