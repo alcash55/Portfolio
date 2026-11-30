@@ -911,7 +911,7 @@ export const DETAILS: Readonly<Record<DetailSlug, Detail>> = {
       alt: 'Alex interviewed Starbucks UK users, mapped personas and journeys in FigJam, and iterated designs in Figma. The React dashboard was built from those designs. It reads live data from the API of the Digital Connected Services team, shows technology health for each store, and rolls the stores up to country level. Management used the dashboard in presentations.', // SH-06
     },
     built: [
-      'I interviewed seven Starbucks UK users, one for each persona the team identified, then mapped personas and journeys in FigJam.', // SH-07
+      'We interviewed about seven Starbucks UK users across different levels and personas. I then mapped personas and journeys in FigJam.', // SH-07
       'Designs for the store-to-country views went through several rounds in Figma before I built the React dashboard.', // SH-08
       'The dashboard reads live data from an API. I partnered with the Digital Connected Services team on the design of that API.', // SH-09
       "Alongside Store Health, I built React components for the NCR Design System with its designers. I also added accessibility scoring to CI, which posts each build's result to PRs and Slack, and instrumented digital connected services with Google Tag Manager and FullStory.", // SH-10
