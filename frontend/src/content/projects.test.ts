@@ -218,12 +218,19 @@ describe('experience highlights', () => {
     expect(bare.map((e) => e.id)).toEqual(['experience']);
   });
 
-  it('carries the Voyix bullets that the write-up did not already say', () => {
+  it('credits each Voyix piece of work in the words the resume can back', () => {
     const text = builtText('ncr-voyix-docs');
-    expect(text).toContain('Commerce Design Docs that product teams build against');
-    expect(text).toContain('static analysis composite GitHub Actions that gate every merge');
-    // The other four bullets were already in the write-up, so they are said once.
-    expect(text.match(/review comment updates/g)).toHaveLength(1);
+    for (const claim of [
+      'I built a GitHub Actions pipeline on Linux runners that published Markdown',
+      'I built documentation CI that used GitHub API diffs to spellcheck changed words',
+      'I published passing Markdown through remark into Strapi as HTML',
+      'I also restructured the Commerce Design Docs.',
+      'Looker and PostgreSQL to model table relationships',
+    ]) {
+      expect(text).toContain(claim);
+    }
+    // The resume dropped these, so the write-up must not claim them.
+    expect(text).not.toMatch(/static analysis|gate every merge|expanded/i);
     expect(text.match(/analytics pipelines/gi)).toHaveLength(1);
   });
 
@@ -239,7 +246,7 @@ describe('experience highlights', () => {
 
   it('shows the same stack line on a write-up as the role had on the home page', () => {
     expect(DETAILS['ncr-voyix-docs'].stack).toBe(
-      'Next.js, Strapi, remark, GitHub Actions, BigQuery, Looker',
+      'Next.js, Strapi, remark, GitHub Actions, Node.js, BigQuery, PostgreSQL, Looker, Google Cloud Platform',
     );
     expect(DETAILS['starbucks-store-health'].stack).toBe(
       'React, MUI, Figma, FigJam, Design Systems, Accessibility, Google Tag Manager',
