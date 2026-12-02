@@ -78,10 +78,8 @@ test.describe('detail pages', () => {
     page,
   }) => {
     await page.goto('/experience/ncr-voyix-docs');
-    await expect(
-      page.getByText(/Commerce Design Docs that product teams build against/),
-    ).toBeVisible();
-    await expect(page.getByText(/static analysis composite GitHub Actions/)).toBeVisible();
+    await expect(page.getByText(/restructured the Commerce Design Docs/)).toBeVisible();
+    await expect(page.getByText(/I built documentation CI/)).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'What I measured' })).toHaveCount(0);
 
     await page.goto('/experience/starbucks-store-health');

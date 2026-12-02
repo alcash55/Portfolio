@@ -73,7 +73,7 @@ const EXPERIENCE = [
     h1: 'NCR Voyix docs site',
     title: 'NCR Voyix documentation site, work by Alex Cash',
     description:
-      'How Alex Cash rebuilt the Voyix documentation site in Next.js, with a GitHub to Strapi publishing pipeline and PR checks.',
+      'How Alex Cash redesigned and rebuilt the Voyix documentation site in Next.js, with a GitHub Actions publishing pipeline and documentation CI.',
   },
   {
     slug: 'starbucks-store-health',

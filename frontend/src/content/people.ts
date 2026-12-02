@@ -80,7 +80,7 @@ export const EXPERIENCE: readonly ExperienceSpec[] = [
     overline: 'NCR Voyix · 4/2023 to 6/2024',
     heading: 'Rebuilding the Voyix docs site',
     role: 'Software Engineer II',
-    lead: 'Rebuilt the Voyix documentation site in Next.js, with navigation for 2,300+ pages across 23 products.',
+    lead: "Redesigned and rebuilt the Voyix documentation site in Next.js, including navigation for 2,300+ pages across 23 products. Built a GitHub Actions pipeline that published Markdown from teams' GitHub repositories.",
     reverse: false,
     writeUp: { slug: 'ncr-voyix-docs', label: 'Read the write-up' },
     note: 'The code belongs to NCR.',

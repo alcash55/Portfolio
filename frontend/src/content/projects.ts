@@ -747,12 +747,13 @@ export const DETAILS: Readonly<Record<DetailSlug, Detail>> = {
     kind: 'experience',
     name: 'NCR Voyix docs site', // NV-01
     summary:
-      'The Voyix documentation site, rebuilt in Next.js with navigation for 2,300+ pages across 23 products. Product teams keep their Markdown in their own repositories, and a pipeline publishes it through Strapi.', // NV-02
+      "I redesigned and rebuilt the Voyix documentation site in Next.js, including navigation for 2,300+ pages across 23 products. I also built a GitHub Actions pipeline that published Markdown from teams' GitHub repositories.", // NV-02
     status: {
       role: 'Software Engineer II.',
       text: 'NCR Voyix, 4/2023 to 6/2024. This page has a diagram and no screenshots, because the site and its code belong to NCR.', // NV-03
     },
-    stack: 'Next.js, Strapi, remark, GitHub Actions, BigQuery, Looker', // NV-04
+    stack:
+      'Next.js, Strapi, remark, GitHub Actions, Node.js, BigQuery, PostgreSQL, Looker, Google Cloud Platform', // NV-04
     links: [],
     media: { kind: 'none' },
     diagram: {
@@ -823,11 +824,11 @@ export const DETAILS: Readonly<Record<DetailSlug, Detail>> = {
       alt: 'Product teams keep Markdown in their own GitHub repositories. Each pull request runs checks for spelling, Markdown validity and image alt text, and the review comment on the pull request updates as new commits arrive. Content that passes goes through remark into Strapi as HTML. The Next.js docs site serves 2,300+ pages across 23 products, and renders selected HTML as React design-system components. Separately, four analytics pipelines for accessibility, Google Tag Manager, Qualtrics and FullStory feed BigQuery. Looker connects to BigQuery, with the table relationships modeled for the dashboards.', // NV-06
     },
     built: [
-      'Product teams kept Markdown in their own GitHub repositories. CI/CD pulls it into Strapi, so documentation ships from the teams that own the products.', // NV-07
-      'I extended the static analysis composite GitHub Actions that gate every merge on the Voyix Doc Site. Pull requests run checks for spelling, Markdown validity and image alt text. CI reads the changed files from GitHub API diffs, and the review comment updates as new commits arrive.', // NV-08
-      'Content that passes goes through remark into Strapi as HTML. The Next.js site maps selected HTML elements to React design-system components when it renders.', // NV-09
-      'I also restructured and expanded the Commerce Design Docs that product teams build against.', // NV-09a
-      'Four analytics pipelines for accessibility, Google Tag Manager, Qualtrics and FullStory feed BigQuery. I connected Looker to BigQuery and modeled the relationships between the tables, so the dashboards could use them.', // NV-10
+      "I built a GitHub Actions pipeline on Linux runners that published Markdown from teams' GitHub repositories for 23 products.", // NV-07
+      'I built documentation CI that used GitHub API diffs to spellcheck changed words, validate Markdown and image alt text, and update pull request feedback after new commits.', // NV-08
+      'I published passing Markdown through remark into Strapi as HTML, then mapped selected HTML elements to design-system React components in the Next.js site.', // NV-09
+      'I also restructured the Commerce Design Docs.', // NV-09a
+      'I built four analytics pipelines for accessibility, Google Tag Manager, Qualtrics and FullStory data into BigQuery, with Node.js APIs and custom React feedback components on the Qualtrics API. I used Looker and PostgreSQL to model table relationships over that BigQuery data and build the product dashboards.', // NV-10
     ],
   },
 
@@ -910,7 +911,7 @@ export const DETAILS: Readonly<Record<DetailSlug, Detail>> = {
       alt: 'Alex interviewed Starbucks UK users, mapped personas and journeys in FigJam, and iterated designs in Figma. The React dashboard was built from those designs. It reads live data from the API of the Digital Connected Services team, shows technology health for each store, and rolls the stores up to country level. Management used the dashboard in presentations.', // SH-06
     },
     built: [
-      'I interviewed seven Starbucks UK users, one for each persona the team identified, then mapped personas and journeys in FigJam.', // SH-07
+      'We interviewed about seven Starbucks UK users across different levels and personas. I then mapped personas and journeys in FigJam.', // SH-07
       'Designs for the store-to-country views went through several rounds in Figma before I built the React dashboard.', // SH-08
       'The dashboard reads live data from an API. I partnered with the Digital Connected Services team on the design of that API.', // SH-09
       "Alongside Store Health, I built React components for the NCR Design System with its designers. I also added accessibility scoring to CI, which posts each build's result to PRs and Slack, and instrumented digital connected services with Google Tag Manager and FullStory.", // SH-10
