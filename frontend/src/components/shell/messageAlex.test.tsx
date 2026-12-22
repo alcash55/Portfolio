@@ -56,26 +56,26 @@ describe('Message Alex on a page that has the form', () => {
   }
 
   it('scrolls to the form and focuses the Name field', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup();
     render(<Page />);
     await user.click(screen.getByRole('link', { name: 'Message Alex' }));
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth' });
-    await act(async () => {
-      vi.advanceTimersByTime(600);
+    expect(screen.getByRole('textbox', { name: 'Name' })).not.toHaveFocus();
+    act(() => {
+      window.dispatchEvent(new Event('scrollend'));
     });
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
   });
 
   it('works from the keyboard', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup();
     render(<Page />);
     await user.tab();
     expect(screen.getByRole('link', { name: 'Message Alex' })).toHaveFocus();
     await user.keyboard('{Enter}');
-    await act(async () => {
-      vi.advanceTimersByTime(600);
+    expect(screen.getByRole('textbox', { name: 'Name' })).not.toHaveFocus();
+    act(() => {
+      window.dispatchEvent(new Event('scrollend'));
     });
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
   });
@@ -86,7 +86,7 @@ describe('Message Alex on a page that has the form', () => {
     render(<Page />);
     await user.click(screen.getByRole('link', { name: 'Message Alex' }));
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto' });
-    await vi.waitFor(() => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus());
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
   });
 
   it('leaves a modified click to the browser', async () => {
@@ -140,7 +140,7 @@ describe('Message Alex across routes', () => {
     await renderShell('/projects/clipper', { '/projects/$slug': MESSAGE_LINK, '/': HOME });
     await user.click(screen.getByRole('link', { name: 'Message Alex' }));
     await screen.findByRole('heading', { name: 'Home page' });
-    await vi.waitFor(() => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus());
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
   });
 
   it('focuses the heading when the same trip is a plain link', async () => {
