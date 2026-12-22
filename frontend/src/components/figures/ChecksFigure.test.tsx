@@ -131,6 +131,22 @@ describe('ChecksFigure', () => {
       ).toBeInTheDocument();
     });
 
+    it('applies a held answer once a scroll leaves the figure below the screen', async () => {
+      placeFigureAt(100);
+      const load = vi.fn(() => Promise.resolve(FROM_API));
+      render(<ChecksFigure loadActions={load} />);
+      await waitFor(() => expect(load).toHaveBeenCalled());
+      await act(() => Promise.resolve());
+      expect(screen.queryByText('2 of 2 passed')).not.toBeInTheDocument();
+
+      placeFigureAt(2000);
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+
+      expect(screen.getByText('2 of 2 passed')).toBeInTheDocument();
+    });
+
     it('keeps the fallback list when the API gives nothing', async () => {
       placeFigureAt(2000);
       const load = vi.fn(() => Promise.resolve(null));
