@@ -56,15 +56,36 @@ function isDocumentPath(pathname: string): boolean {
   return !lastSegment.includes('.') && !pathname.startsWith('/_build');
 }
 
+interface CrawlerProperties {
+  readonly $process_person_profile: false;
+  readonly $current_url: string;
+  readonly $host: string;
+  readonly $pathname: string;
+  readonly $raw_user_agent: string;
+  readonly method: string;
+  readonly $referrer?: string;
+  readonly $ip?: string;
+}
+
+export interface CrawlerEvent {
+  readonly api_key: string;
+  readonly event: '$http_log';
+  readonly distinct_id: string;
+  readonly properties: CrawlerProperties;
+}
+
 /** The `$http_log` event for this request, or null when it is not a crawler hit. */
-export function crawlerEvent(request: Request, token: string): Record<string, unknown> | null {
+export function crawlerEvent(request: Request, token: string): CrawlerEvent | null {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   const userAgent = request.headers.get('user-agent');
   if (!userAgent || !CRAWLER_PATTERN.test(userAgent)) return null;
   const url = new URL(request.url);
   if (!isDocumentPath(url.pathname)) return null;
 
-  const properties: Record<string, unknown> = {
+  const referrer = request.headers.get('referer');
+  // The crawler's address lets PostHog match published bot IP ranges.
+  const ip = request.headers.get('cf-connecting-ip');
+  const properties: CrawlerProperties = {
     // No person profile: a crawler is not a person, and this keeps the row out of
     // the people list.
     $process_person_profile: false,
@@ -73,12 +94,9 @@ export function crawlerEvent(request: Request, token: string): Record<string, un
     $pathname: url.pathname,
     $raw_user_agent: userAgent,
     method: request.method,
+    ...(referrer ? { $referrer: referrer } : {}),
+    ...(ip ? { $ip: ip } : {}),
   };
-  const referrer = request.headers.get('referer');
-  if (referrer) properties.$referrer = referrer;
-  // The crawler's address lets PostHog match published bot IP ranges.
-  const ip = request.headers.get('cf-connecting-ip');
-  if (ip) properties.$ip = ip;
 
   return {
     api_key: token,
@@ -106,5 +124,6 @@ export function logCrawlerVisit(request: Request, deps: CrawlerLogDeps): void {
     );
   } catch {
     // Analytics must not break a page. A dropped event is the whole cost.
+    return;
   }
 }

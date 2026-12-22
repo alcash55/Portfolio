@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 import { chapterTitle, type ProjectChapterSpec } from '~/content/home';
 import { Chapter } from './Chapter';
@@ -6,7 +7,13 @@ import { Fig } from './Fig';
 import { DESKTOP_ONLY, PROOF } from './homeStyles';
 
 /** A project chapter. `figure` is the body of the Fig frame. */
-export function ProjectChapter({ spec, figure }: { spec: ProjectChapterSpec; figure: ReactNode }) {
+export function ProjectChapter({
+  spec,
+  figure,
+}: {
+  spec: ProjectChapterSpec;
+  figure: ReactNode;
+}): ReactElement {
   return (
     <Chapter
       id={spec.anchor ?? spec.id}

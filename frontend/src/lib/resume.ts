@@ -1,5 +1,7 @@
 import { apiEndpoint } from './apiUrl';
 
+const HTTP_OK = 200;
+
 /** The visible text of every resume link. */
 export const RESUME_LABEL = 'View resume';
 
@@ -46,7 +48,7 @@ export async function fetchResume(deps: ResumeDeps): Promise<Response | null> {
     });
     const length = upstream.headers.get('Content-Length');
     if (length) headers.set('Content-Length', length);
-    return new Response(upstream.body, { status: 200, headers });
+    return new Response(upstream.body, { status: HTTP_OK, headers });
   } catch {
     return null;
   } finally {

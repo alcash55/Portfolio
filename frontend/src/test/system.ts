@@ -1,6 +1,6 @@
 // A controllable stand-in for the browser's color-scheme preference. jsdom ships
 // no matchMedia, and tests need to flip the preference and see listeners fire.
-type Listener = (event: { matches: boolean }) => void;
+type Listener = EventListenerOrEventListenerObject;
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 let prefersDark = false;
@@ -8,7 +8,10 @@ const listeners = new Set<Listener>();
 
 export function setSystemPrefersDark(value: boolean): void {
   prefersDark = value;
-  listeners.forEach((listener) => listener({ matches: value }));
+  const event = Object.assign(new Event('change'), { matches: value });
+  listeners.forEach((listener) =>
+    typeof listener === 'function' ? listener(event) : listener.handleEvent(event),
+  );
 }
 
 export function installMatchMedia(): void {
@@ -22,11 +25,11 @@ export function installMatchMedia(): void {
       onchange: null,
       addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
         if (query === DARK_QUERY && typeof listener === 'function') {
-          listeners.add(listener as unknown as Listener);
+          listeners.add(listener);
         }
       },
       removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
-        listeners.delete(listener as unknown as Listener);
+        listeners.delete(listener);
       },
       addListener: () => {},
       removeListener: () => {},

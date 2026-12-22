@@ -2,9 +2,10 @@ import { act, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DETAILS, type GallerySlide } from '~/content/projects';
 import { stubIntersectionObserver, stubMedia } from '../figures/figureTestKit';
-import { renderDetail } from './detailTestKit';
+import { renderDetail } from './renderDetail';
 import { PILL } from './pageStyles';
-import { MediaSection } from './ProjectDetail';
+import { MediaSection } from './MediaSection';
+import { defined } from '~/test/dom';
 
 describe('ProjectDetail header', () => {
   it('shows the h1, summary, stack line and a back link to its own chapter', async () => {
@@ -146,9 +147,9 @@ describe('ProjectDetail body', () => {
   it('shows each stat as a large figure followed by its label', async () => {
     await renderDetail('clipper');
     const heading = await screen.findByRole('heading', { level: 2, name: 'What I measured' });
-    const items = within(within(heading.closest('section')!).getByRole('list')).getAllByRole(
-      'listitem',
-    );
+    const items = within(
+      within(defined(heading.closest('section'), 'stats section')).getByRole('list'),
+    ).getAllByRole('listitem');
     expect(items.map((li) => li.firstElementChild?.textContent)).toEqual(['3.0', '387', '8 of 8']);
     expect(items[1]).toHaveTextContent(/387.*tests pass\./);
     expect(items[2]).toHaveTextContent(/real clips/);
@@ -157,7 +158,9 @@ describe('ProjectDetail body', () => {
   it('renders code spans inside a stat label', async () => {
     await renderDetail('vscode-royalty-theme');
     const heading = await screen.findByRole('heading', { level: 2, name: 'What I measured' });
-    const codes = [...heading.closest('section')!.querySelectorAll('code')];
+    const codes = [
+      ...defined(heading.closest('section'), 'stats section').querySelectorAll('code'),
+    ];
     expect(codes.map((el) => el.textContent)).toEqual(['npm run check']);
   });
 
@@ -223,9 +226,12 @@ describe('ProjectDetail message band', () => {
 
   it('shows the supplied form in place of the fallback links', async () => {
     await renderDetail('clipper', { form: <form aria-label="Message Alex" /> });
-    const band = (
-      await screen.findByRole('heading', { name: 'Want to talk about this work?' })
-    ).closest('section')!;
+    const band = defined(
+      (await screen.findByRole('heading', { name: 'Want to talk about this work?' })).closest(
+        'section',
+      ),
+      'contact band',
+    );
     expect(within(band).getByRole('form', { name: 'Message Alex' })).toBeInTheDocument();
     expect(within(band).queryByRole('link', { name: 'Message Alex' })).toBeNull();
   });

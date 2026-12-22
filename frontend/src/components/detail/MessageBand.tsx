@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { LINKEDIN_URL } from '~/content/people';
@@ -22,7 +23,7 @@ interface MessageBandProps {
 }
 
 /** The closing band on every project and experience page (PD-18 to PD-20). */
-export function MessageBand({ form }: MessageBandProps) {
+export function MessageBand({ form }: MessageBandProps): ReactElement {
   return (
     <section className={BAND} id="contact" aria-labelledby="h-ct">
       <div className={BAND_INNER}>

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACTION_COUNT_WORD, CHECK_ROWS } from '~/content/checks';
 import { ChecksFigure } from './ChecksFigure';
 import { setReducedMotion, stubIntersectionObserver } from './figureTestKit';
+import { defined } from '~/test/dom';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -91,7 +92,7 @@ describe('ChecksFigure', () => {
   it('plays while in view and resets when it leaves', () => {
     const io = stubIntersectionObserver();
     const { container } = render(<ChecksFigure />);
-    const figure = container.firstElementChild as Element;
+    const figure = defined(container.firstElementChild, 'figure');
     expect(io.thresholds(figure)).toEqual([0.4]);
     act(() => io.show(figure, true));
     expect(figure).toHaveAttribute('data-run');
@@ -103,7 +104,7 @@ describe('ChecksFigure', () => {
     const io = stubIntersectionObserver();
     setReducedMotion(true);
     const { container } = render(<ChecksFigure />);
-    const figure = container.firstElementChild as Element;
+    const figure = defined(container.firstElementChild, 'figure');
     expect(io.watching(figure)).toBe(0);
     expect(figure).not.toHaveAttribute('data-run');
   });

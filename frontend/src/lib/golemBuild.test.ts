@@ -1,28 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
-import {
-  type EdgeCache,
-  GOLEM_TIMEOUT_MS,
-  golemBuildFile,
-  parseGolemLatest,
-  serveGolemBuildFile,
-  serveGolemLatest,
-} from './golemBuild';
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import { golemBuildFile, serveGolemBuildFile } from './golemBuild';
+import { parseGolemLatest, serveGolemLatest, type EdgeCache } from './golemLatest';
+import { GOLEM_TIMEOUT_MS } from './golemShared';
 
 const TAG = 'webgl-v1.0.6-8ae0558d8559-42903441642.1';
 const API = 'https://api.example.test';
 
-const deps = (fetchImpl: ReturnType<typeof vi.fn>, apiUrl = API) => ({
-  fetch: fetchImpl as unknown as typeof fetch,
-  apiUrl,
-});
+const deps = (fetchImpl: Mock<typeof fetch>, apiUrl = API) => ({ fetch: fetchImpl, apiUrl });
 
 describe('golemBuildFile', () => {
   it.each([
-    ['WebGL.data.unityweb', 'application/octet-stream', 'gzip'],
-    ['WebGL.framework.js.unityweb', 'application/javascript', 'gzip'],
-    ['WebGL.wasm.unityweb', 'application/wasm', 'gzip'],
-    ['WebGL.loader.js', 'application/javascript', undefined],
-  ])('maps %s to its content type and encoding', (name, contentType, encoding) => {
+    { name: 'WebGL.data.unityweb', contentType: 'application/octet-stream', encoding: 'gzip' },
+    {
+      name: 'WebGL.framework.js.unityweb',
+      contentType: 'application/javascript',
+      encoding: 'gzip',
+    },
+    { name: 'WebGL.wasm.unityweb', contentType: 'application/wasm', encoding: 'gzip' },
+    { name: 'WebGL.loader.js', contentType: 'application/javascript', encoding: undefined },
+  ])('maps $name to its content type and encoding', ({ name, contentType, encoding }) => {
     expect(golemBuildFile(`${TAG}/${name}`)).toEqual({ tag: TAG, name, contentType, encoding });
   });
 
@@ -56,14 +52,15 @@ describe('serveGolemBuildFile', () => {
         'Content-Type': 'text/html', // whatever the API says, the allowlist decides
       },
     });
-    const fetchImpl = vi.fn().mockResolvedValue(upstream);
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(upstream);
     const res = await serveGolemBuildFile(`${TAG}/WebGL.wasm.unityweb`, deps(fetchImpl));
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       `${API}/api/v1/golem-miners/builds/${TAG}/WebGL.wasm.unityweb`,
     );
-    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit & { cf?: Record<string, unknown> };
-    expect(init.cf).toEqual({ cacheEverything: true, cacheTtl: 31_536_000 });
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
+      cf: { cacheEverything: true, cacheTtl: 31_536_000 },
+    });
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('application/wasm');
     expect(res.headers.get('Content-Encoding')).toBe('gzip');
@@ -89,7 +86,9 @@ describe('serveGolemBuildFile', () => {
       },
     );
     try {
-      const fetchImpl = vi.fn().mockResolvedValue(new RealResponse('bytes', { status: 200 }));
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new RealResponse('bytes', { status: 200 }));
       const res = await serveGolemBuildFile(`${TAG}/WebGL.data.unityweb`, deps(fetchImpl));
       expect(res.headers.get('Content-Encoding')).toBe('gzip');
     } finally {
@@ -99,21 +98,21 @@ describe('serveGolemBuildFile', () => {
   });
 
   it('sends no Content-Encoding for the loader script', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response('js'));
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('js'));
     const res = await serveGolemBuildFile(`${TAG}/WebGL.loader.js`, deps(fetchImpl));
     expect(res.headers.get('Content-Encoding')).toBeNull();
     expect(res.headers.get('Content-Type')).toBe('application/javascript');
   });
 
   it('returns 404 for a path outside the allowlist without calling the API', async () => {
-    const fetchImpl = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>();
     const res = await serveGolemBuildFile('WebGL.loader.js', deps(fetchImpl));
     expect(res.status).toBe(404);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('returns 503 without calling anything when no API is configured', async () => {
-    const fetchImpl = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>();
     const res = await serveGolemBuildFile(`${TAG}/WebGL.loader.js`, deps(fetchImpl, ''));
     expect(res.status).toBe(503);
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -126,7 +125,9 @@ describe('serveGolemBuildFile', () => {
     [502, 502],
     [503, 502],
   ])('maps an API %i to %i and never caches the failure', async (from, to) => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response('secret detail', { status: from }));
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('secret detail', { status: from }));
     const res = await serveGolemBuildFile(`${TAG}/WebGL.loader.js`, deps(fetchImpl));
     expect(res.status).toBe(to);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
@@ -134,7 +135,9 @@ describe('serveGolemBuildFile', () => {
   });
 
   it('returns 502 when the API cannot be reached', async () => {
-    const fetchImpl = vi.fn().mockRejectedValue(new TypeError('failed to lookup address'));
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new TypeError('failed to lookup address'));
     const res = await serveGolemBuildFile(`${TAG}/WebGL.loader.js`, deps(fetchImpl));
     expect(res.status).toBe(502);
   });
@@ -142,10 +145,10 @@ describe('serveGolemBuildFile', () => {
   it('gives up on a silent API after the timeout', async () => {
     vi.useFakeTimers();
     try {
-      const fetchImpl = vi.fn().mockImplementation(
-        (_url: string, init: RequestInit) =>
+      const fetchImpl = vi.fn<typeof fetch>().mockImplementation(
+        (_url, init) =>
           new Promise((_resolve, reject) => {
-            init.signal?.addEventListener('abort', () =>
+            init?.signal?.addEventListener('abort', () =>
               reject(new DOMException('aborted', 'AbortError')),
             );
           }),
@@ -206,7 +209,9 @@ describe('serveGolemLatest', () => {
 
   it('returns the newest build and caches it for a minute', async () => {
     const cache = memoryCache();
-    const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(latestJson(TAG)));
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(latestJson(TAG)));
     let now = 1_000_000;
     const d = { ...deps(fetchImpl), cache, now: () => now };
 
@@ -238,9 +243,9 @@ describe('serveGolemLatest', () => {
     let now = 0;
     const d = { ...deps(fetchImpl), cache, now: () => now };
 
-    expect(((await (await serveGolemLatest(d)).json()) as { tag: string }).tag).toBe(OLD);
+    expect(await (await serveGolemLatest(d)).json()).toMatchObject({ tag: OLD });
     now = 61_000;
-    expect(((await (await serveGolemLatest(d)).json()) as { tag: string }).tag).toBe(TAG);
+    expect(await (await serveGolemLatest(d)).json()).toMatchObject({ tag: TAG });
   });
 
   it.each([
@@ -261,25 +266,29 @@ describe('serveGolemLatest', () => {
     now = 10 * 60_000;
     const res = await serveGolemLatest(d);
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { tag: string }).tag).toBe(OLD);
+    expect(await res.json()).toMatchObject({ tag: OLD });
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=10');
   });
 
   it('returns 502 when the API fails and nothing was ever cached', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response('boom', { status: 500 }));
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('boom', { status: 500 }));
     const res = await serveGolemLatest({ ...deps(fetchImpl), cache: memoryCache(), now: () => 0 });
     expect(res.status).toBe(502);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it('works with no cache at all', async () => {
-    const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(latestJson(TAG)));
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(latestJson(TAG)));
     const res = await serveGolemLatest({ ...deps(fetchImpl), cache: undefined, now: () => 0 });
     expect(res.status).toBe(200);
   });
 
   it('returns 503 without calling anything when no API is configured', async () => {
-    const fetchImpl = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>();
     const res = await serveGolemLatest({
       ...deps(fetchImpl, ''),
       cache: memoryCache(),

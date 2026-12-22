@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 
 // `fig` and `rv` are hooks, not styles: styles.css staggers the reveal on `.fig`, and HomeEffects
@@ -55,7 +56,14 @@ export interface FigProps {
 }
 
 /** The numbered frame every figure sits in: header, body slot, caption. */
-export function Fig({ n, label, caption, meta, variant = 'project', children }: FigProps) {
+export function Fig({
+  n,
+  label,
+  caption,
+  meta,
+  variant = 'project',
+  children,
+}: FigProps): ReactElement {
   return (
     <figure className={`${FRAME} ${PLACE[variant]}`}>
       <div className={HEADER}>
@@ -75,6 +83,6 @@ export function Fig({ n, label, caption, meta, variant = 'project', children }: 
  * Stand-in for a figure body until the real one is wired in. It keeps the 2:1
  * frame height so the chapter layout is already right.
  */
-export function FigureSlot() {
+export function FigureSlot(): ReactElement {
   return <div className="aspect-2/1 bg-band" data-slot="figure" aria-hidden="true" />;
 }

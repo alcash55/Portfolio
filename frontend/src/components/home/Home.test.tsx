@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { HOME } from '~/content/pages';
 import { Home } from './Home';
 import { renderInRouter } from './renderInRouter';
+import { nth } from '~/test/dom';
 
 describe('Home', () => {
   it('has exactly one h1, and it is the home headline', async () => {
     await renderInRouter(<Home />);
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]).toHaveTextContent(HOME.h1);
+    expect(nth(h1s, 0)).toHaveTextContent(HOME.h1);
   });
 
   it('runs About, then the six project chapters in order', async () => {

@@ -3,18 +3,29 @@ import { gunzipSync } from 'node:zlib';
 import type { Page, Request } from '@playwright/test';
 import { fillForm, ok, send, stubContact } from '../contactStub';
 import { expect, test } from '../fixtures';
-import { watchForSdk } from '../sdkSpy';
+import { watchForSdk } from '../watchForSdk';
+
+/** The properties these specs read. The SDK sends more, and each is checked by value. */
+interface CapturedProperties {
+  $set?: object;
+  $current_url?: unknown;
+  token?: unknown;
+  distinct_id?: unknown;
+  project?: unknown;
+  location?: unknown;
+  traffic_type?: unknown;
+}
 
 interface CapturedEvent {
   event: string;
-  properties: Record<string, unknown>;
+  properties: CapturedProperties;
 }
 
 /** The SDK posts JSON, gzipped or form-encoded depending on version and path. */
 function decode(request: Request): CapturedEvent[] {
   const raw = request.postDataBuffer();
   if (!raw) return [];
-  let text = (raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw).toString('utf8');
+  let text = (raw.at(0) === 0x1f && raw.at(1) === 0x8b ? gunzipSync(raw) : raw).toString('utf8');
   if (text.startsWith('data=')) {
     text = Buffer.from(decodeURIComponent(text.slice(5)), 'base64').toString('utf8');
   }
@@ -111,7 +122,7 @@ const pageviewUrls = (events: CapturedEvent[]) =>
   named(events, '$pageview').map((e) => e.properties.$current_url);
 
 /** Everything the page sent, with the recorder's gzipped fields opened back into text. */
-function readable(value: unknown): string {
+function readable<T>(value: T): string {
   if (typeof value === 'string') {
     if (!value.startsWith('\x1f\x8b')) return value;
     return readable(JSON.parse(gunzipSync(Buffer.from(value, 'latin1')).toString('utf8')));

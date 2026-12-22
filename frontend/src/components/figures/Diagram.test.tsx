@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DETAILS } from '~/content/projects';
 import { Diagram } from './Diagram';
 import { setReducedMotion, stubIntersectionObserver } from './figureTestKit';
+import { defined, nth } from '~/test/dom';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -32,7 +33,7 @@ describe('Diagram', () => {
     render(<Diagram name={clipper.name} diagram={clipper.diagram} />);
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(8);
-    expect(items[0]).toHaveTextContent(
+    expect(nth(items, 0)).toHaveTextContent(
       'YouTube channel and Twitch channel to Fetch: top videos and top clips.',
     );
     expect(items[7]).toHaveTextContent('Daily run script to Fetch: starts the run.');
@@ -90,19 +91,18 @@ describe('Diagram', () => {
   it('plays the reveal once when the figure scrolls into view', () => {
     const io = stubIntersectionObserver();
     const { container } = render(<Diagram name={clipper.name} diagram={clipper.diagram} />);
-    const figure = container.querySelector('figure');
-    expect(figure).not.toBeNull();
+    const figure = defined(container.querySelector('figure'), 'figure');
     expect(figure).not.toHaveAttribute('data-run');
-    act(() => io.show(figure as Element));
+    act(() => io.show(figure));
     expect(figure).toHaveAttribute('data-run');
-    expect(io.watching(figure as Element)).toBe(0);
+    expect(io.watching(figure)).toBe(0);
   });
 
   it('never starts the reveal when the reader prefers reduced motion', () => {
     const io = stubIntersectionObserver();
     setReducedMotion(true);
     const { container } = render(<Diagram name={clipper.name} diagram={clipper.diagram} />);
-    const figure = container.querySelector('figure') as Element;
+    const figure = defined(container.querySelector('figure'), 'figure');
     expect(io.watching(figure)).toBe(0);
     expect(figure).not.toHaveAttribute('data-run');
   });

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { ChapterLinkSpec } from '~/content/home';
 import { analytics } from '~/lib/analytics';
@@ -46,7 +47,7 @@ export function ChapterLinks({
 }: {
   links: readonly ChapterLinkSpec[];
   note?: string;
-}) {
+}): ReactElement {
   return (
     <div className={LINK_ROW}>
       {links.map((link) => (

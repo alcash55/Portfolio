@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HOME_DIAGRAMS } from '~/content/projects';
 import { setReducedMotion, stubIntersectionObserver } from './figureTestKit';
 import { HomeDiagram } from './HomeDiagram';
+import { defined, nth } from '~/test/dom';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -37,10 +38,10 @@ describe('HomeDiagram', () => {
     const { container } = render(<HomeDiagram diagram={HOME_DIAGRAMS['ncr-voyix']} />);
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(HOME_DIAGRAMS['ncr-voyix'].steps.length);
-    expect(items[0]).toHaveTextContent(
+    expect(nth(items, 0)).toHaveTextContent(
       'Product teams keep their Markdown in their own GitHub repositories.',
     );
-    expect(items[0]?.closest('.sr')).not.toBeNull();
+    expect(nth(items, 0).closest('.sr')).not.toBeNull();
     expect(container.querySelector('figcaption')).toBeNull();
     // The wide Diagram's caption and numbered list are not part of this one.
     expect(screen.queryByText('Text version.')).toBeNull();
@@ -49,9 +50,9 @@ describe('HomeDiagram', () => {
 
   it('draws every edge, in order, with its stagger index', () => {
     const { container } = render(<HomeDiagram diagram={HOME_DIAGRAMS.solea} />);
-    const edges = [...container.querySelectorAll('svg g[style*="--i"]')];
+    const edges = [...container.querySelectorAll<SVGGElement>('svg g[style*="--i"]')];
     expect(edges).toHaveLength(8);
-    expect(edges.map((e) => (e as HTMLElement).style.getPropertyValue('--i'))).toEqual([
+    expect(edges.map((e) => e.style.getPropertyValue('--i'))).toEqual([
       '0',
       '1',
       '2',
@@ -81,7 +82,7 @@ describe('HomeDiagram', () => {
   it('plays the edge reveal once when the figure scrolls into view', () => {
     const io = stubIntersectionObserver();
     const { container } = render(<HomeDiagram diagram={HOME_DIAGRAMS.solea} />);
-    const root = container.firstElementChild as Element;
+    const root = defined(container.firstElementChild, 'figure');
     expect(root).not.toHaveAttribute('data-run');
     act(() => io.show(root));
     expect(root).toHaveAttribute('data-run');
@@ -92,7 +93,7 @@ describe('HomeDiagram', () => {
     const io = stubIntersectionObserver();
     setReducedMotion(true);
     const { container } = render(<HomeDiagram diagram={HOME_DIAGRAMS.solea} />);
-    const root = container.firstElementChild as Element;
+    const root = defined(container.firstElementChild, 'figure');
     expect(io.watching(root)).toBe(0);
     expect(root).not.toHaveAttribute('data-run');
   });

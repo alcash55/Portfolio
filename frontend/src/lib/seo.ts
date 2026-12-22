@@ -21,7 +21,7 @@ const OG_IMAGE_ALT = `${SITE_NAME}, software engineer`;
  * http(s) origin. Social cards and canonical links need an absolute address, and there is
  * no honest default: a guessed domain would point every shared link at the wrong site.
  */
-export function readSiteOrigin(raw: unknown): string | undefined {
+export function readSiteOrigin<T>(raw: T): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim().replace(/\/+$/, '');
   return /^https?:\/\/[^/]+$/.test(trimmed) ? trimmed : undefined;
@@ -29,6 +29,19 @@ export function readSiteOrigin(raw: unknown): string | undefined {
 
 /** The origin this build was made for. Read at build time, so server and browser agree. */
 export const SITE_ORIGIN = readSiteOrigin(import.meta.env.VITE_SITE_ORIGIN);
+
+function imageTags(image: string | undefined): MetaTag[] {
+  if (!image) return [{ name: 'twitter:card', content: 'summary' }];
+  return [
+    { property: 'og:image', content: image },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
+    { property: 'og:image:alt', content: OG_IMAGE_ALT },
+    // The large card needs an image to show. Without one, a plain summary reads better.
+    { name: 'twitter:card', content: 'summary_large_image' },
+    { name: 'twitter:image', content: image },
+  ];
+}
 
 /** Title, description, Open Graph, Twitter card and canonical for one route. */
 export function pageHead(
@@ -48,17 +61,7 @@ export function pageHead(
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },
     ...(url ? [{ property: 'og:url', content: url }] : []),
-    ...(image
-      ? [
-          { property: 'og:image', content: image },
-          { property: 'og:image:width', content: '1200' },
-          { property: 'og:image:height', content: '630' },
-          { property: 'og:image:alt', content: OG_IMAGE_ALT },
-        ]
-      : []),
-    // The large card needs an image to show. Without one, a plain summary reads better.
-    { name: 'twitter:card', content: image ? 'summary_large_image' : 'summary' },
-    ...(image ? [{ name: 'twitter:image', content: image }] : []),
+    ...imageTags(image),
   ];
   return { meta, links: url ? [{ rel: 'canonical', href: url }] : [] };
 }

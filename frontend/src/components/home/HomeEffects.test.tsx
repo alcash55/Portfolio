@@ -4,6 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HomeEffects } from './HomeEffects';
 import { ReadingLine } from './ReadingLine';
+import { fakeMediaQuery, fakeRect } from '~/test/dom';
 
 type Entry = { target: Element; isIntersecting: boolean };
 let fire: (entries: Entry[]) => void = () => {};
@@ -12,12 +13,8 @@ const observe = vi.fn();
 const unobserve = vi.fn();
 
 function setMotion(allowed: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: query === '(prefers-reduced-motion: no-preference)' ? allowed : false,
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia;
+  window.matchMedia = (query: string) =>
+    fakeMediaQuery(query, query === '(prefers-reduced-motion: no-preference)' ? allowed : false);
 }
 
 beforeEach(() => {
@@ -61,7 +58,7 @@ describe('scroll reveal', () => {
     const before = vi
       .spyOn(Element.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: Element) {
-        return { top: this.getAttribute('data-testid') === 'below' ? 2000 : 100 } as DOMRect;
+        return fakeRect({ top: this.getAttribute('data-testid') === 'below' ? 2000 : 100 });
       });
     render(<Page />);
     const visible = screen.getByTestId('visible');
@@ -76,7 +73,7 @@ describe('scroll reveal', () => {
 
   it('does nothing when the visitor prefers reduced motion', () => {
     setMotion(false);
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 2000 } as DOMRect);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(fakeRect({ top: 2000 }));
     render(<Page />);
     expect(screen.getByTestId('below')).not.toHaveAttribute('data-rv');
     expect(observe).not.toHaveBeenCalled();

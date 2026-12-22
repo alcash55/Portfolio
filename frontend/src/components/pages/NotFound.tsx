@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Breadcrumb } from '~/components/detail/Breadcrumb';
@@ -9,7 +10,7 @@ import { NOT_FOUND } from '~/content/pages';
 const BUTTON_ROW = 'flex flex-wrap items-stretch gap-[12px] min-[768px]:items-center';
 
 /** NF-01 to NF-04: an address that matches no route. */
-export function NotFoundRoute() {
+export function NotFoundRoute(): ReactElement {
   return (
     <NotFoundFrame h1={NOT_FOUND.route.h1}>
       <p className="text-lg text-ink-2">{NOT_FOUND.route.line}</p>
@@ -26,7 +27,7 @@ export function NotFoundRoute() {
 }
 
 /** NF-05 to NF-07: a slug under /projects or /experience that has no page. */
-export function NotFoundSlug() {
+export function NotFoundSlug(): ReactElement {
   return (
     <NotFoundFrame
       h1={NOT_FOUND.slug.h1}

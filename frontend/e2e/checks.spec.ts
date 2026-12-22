@@ -18,7 +18,7 @@ const ELEVEN = [
 ].map((name) => ({ name, description: `${name} does a thing.` }));
 
 /** Answers GET /api/v1/ci-actions here. The fixture already stubs every other API call. */
-async function stubCiActions(page: Page, status: number, json: unknown) {
+async function stubCiActions<B>(page: Page, { status, json }: { status: number; json: B }) {
   let asked = 0;
   await page.route('**/api/v1/ci-actions', async (route) => {
     asked += 1;
@@ -35,10 +35,9 @@ test.describe('checks figure and the CI actions API', () => {
   test('takes the list from the API when it arrives with the figure below the screen', async ({
     page,
   }) => {
-    const asked = await stubCiActions(page, 200, {
-      actions: ELEVEN,
-      treeSha: 'abc',
-      stale: false,
+    const asked = await stubCiActions(page, {
+      status: 200,
+      json: { actions: ELEVEN, treeSha: 'abc', stale: false },
     });
     await page.goto('/');
     await expect(
@@ -50,7 +49,10 @@ test.describe('checks figure and the CI actions API', () => {
   });
 
   test('keeps the fallback list when the API answers 502', async ({ page }) => {
-    const asked = await stubCiActions(page, 502, { error: 'could not load ci actions' });
+    const asked = await stubCiActions(page, {
+      status: 502,
+      json: { error: 'could not load ci actions' },
+    });
     await page.goto('/');
     await expect.poll(asked).toBe(1);
     await expect(panel(page).getByText('10 of 10 passed')).toBeAttached();
@@ -62,7 +64,10 @@ test.describe('checks figure and the CI actions API', () => {
   test('keeps the fallback list when the figure is on screen as the answer arrives', async ({
     page,
   }) => {
-    const asked = await stubCiActions(page, 200, { actions: ELEVEN, treeSha: 'a', stale: false });
+    const asked = await stubCiActions(page, {
+      status: 200,
+      json: { actions: ELEVEN, treeSha: 'a', stale: false },
+    });
     await page.goto('/#ac-composite-actions');
     await expect.poll(asked).toBe(1);
     // Give the answer time to land, then check nothing moved under the reader.

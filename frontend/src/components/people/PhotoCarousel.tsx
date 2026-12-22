@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 import type { Photo } from '~/content/people';
 import { Fig, type FigVariant } from '~/components/home/Fig';
@@ -58,7 +59,63 @@ const BUTTON = [
   'cursor-pointer border-[1.5px] border-line-strong bg-surface text-ink hover:bg-fill',
 ].join(' ');
 
-/** A numbered figure holding the strip. The count and buttons sit in its caption. */
+interface SlideProps {
+  readonly photo: PhotoCarouselProps['photos'][number];
+  readonly position: { readonly index: number; readonly total: number };
+  readonly fit: Fit;
+  readonly eager: boolean;
+}
+
+function Slide({ photo, position, fit, eager }: SlideProps): ReactElement {
+  return (
+    <div
+      className={SLIDE}
+      role="group"
+      aria-roledescription="slide"
+      aria-label={`${position.index + 1} of ${position.total}`}
+    >
+      <div className={BOX[fit]}>
+        <img
+          className={IMAGE[fit]}
+          src={photo.src}
+          width={photo.width}
+          height={photo.height}
+          loading={eager ? undefined : 'lazy'}
+          fetchPriority={eager ? 'high' : undefined}
+          alt={photo.alt}
+        />
+      </div>
+      <p className={CAPTION}>{photo.caption}</p>
+    </div>
+  );
+}
+
+function Count({ current, total }: { current: number; total: number }): ReactElement {
+  return (
+    <span role="status" aria-live="polite">
+      {current + 1} of {total}
+    </span>
+  );
+}
+
+function Arrows({ noun, onStep }: { noun: string; onStep: (by: number) => void }): ReactElement {
+  return (
+    <span className="flex items-center gap-[8px]">
+      <CarButton label={`Previous ${noun}`} onClick={() => onStep(-1)}>
+        <path d="M11 3L5 9l6 6" />
+      </CarButton>
+      <CarButton label={`Next ${noun}`} onClick={() => onStep(1)}>
+        <path d="M7 3l6 6-6 6" />
+      </CarButton>
+    </span>
+  );
+}
+
+/**
+ * A numbered figure holding the strip. The count and buttons sit in its caption. The strip is
+ * the scroller and the tab stop, so keyboard users can reach it and axe accepts it as a
+ * scrollable region with focus.
+ */
 export function PhotoCarousel({
   fig,
   label,
@@ -67,7 +124,7 @@ export function PhotoCarousel({
   fit = 'frame',
   variant,
   eagerFirst = false,
-}: PhotoCarouselProps) {
+}: PhotoCarouselProps): ReactElement {
   const { trackRef, current, interactive, goTo, onScroll, onKeyDown } = usePhotoCarousel(
     photos.length,
   );
@@ -77,26 +134,13 @@ export function PhotoCarousel({
       n={fig.n}
       label={fig.label}
       variant={variant}
-      caption={
-        <span role="status" aria-live="polite">
-          {current + 1} of {photos.length}
-        </span>
-      }
+      caption={<Count current={current} total={photos.length} />}
       meta={
         interactive && photos.length > 1 ? (
-          <span className="flex items-center gap-[8px]">
-            <CarButton label={`Previous ${noun}`} onClick={() => goTo(current - 1)}>
-              <path d="M11 3L5 9l6 6" />
-            </CarButton>
-            <CarButton label={`Next ${noun}`} onClick={() => goTo(current + 1)}>
-              <path d="M7 3l6 6-6 6" />
-            </CarButton>
-          </span>
+          <Arrows noun={noun} onStep={(by) => goTo(current + by)} />
         ) : null
       }
     >
-      {/* The region is the scroller and the tab stop, so keyboard users can reach
-          the strip and axe accepts it as a scrollable region with focus. */}
       <div
         className={TRACK}
         role="region"
@@ -108,26 +152,13 @@ export function PhotoCarousel({
         onScroll={onScroll}
       >
         {photos.map((photo, i) => (
-          <div
-            className={SLIDE}
+          <Slide
             key={photo.src}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`${i + 1} of ${photos.length}`}
-          >
-            <div className={BOX[fit]}>
-              <img
-                className={IMAGE[fit]}
-                src={photo.src}
-                width={photo.width}
-                height={photo.height}
-                loading={eagerFirst && i === 0 ? undefined : 'lazy'}
-                fetchPriority={eagerFirst && i === 0 ? 'high' : undefined}
-                alt={photo.alt}
-              />
-            </div>
-            <p className={CAPTION}>{photo.caption}</p>
-          </div>
+            photo={photo}
+            position={{ index: i, total: photos.length }}
+            fit={fit}
+            eager={eagerFirst && i === 0}
+          />
         ))}
       </div>
     </Fig>

@@ -1,4 +1,8 @@
 import type { PostHogConfig } from 'posthog-js';
+import { analyticsSdkConfig } from './analyticsSdkConfig';
+import { browserTrafficType, type TrafficType } from './trafficType';
+
+export type { TrafficType };
 
 /**
  * The site's whole event vocabulary. A frozen map plus the property types below
@@ -33,19 +37,21 @@ type CaptureArgs<E extends AnalyticsEvent> = EventProperties[E] extends undefine
   ? [properties?: undefined]
   : [properties: EventProperties[E]];
 
+/** Every property this module sends, so a stray key fails to compile. */
+export type SdkProperties = {
+  location?: ResumeLocation;
+  project?: string;
+  $current_url?: string;
+  traffic_type?: TrafficType;
+};
+
 /** The SDK calls this module makes. The real `posthog` object satisfies it. */
 export interface SdkClient {
   init(token: string, config: Partial<PostHogConfig>): unknown;
-  capture(event: string, properties?: Record<string, unknown>): unknown;
+  capture(event: string, properties?: SdkProperties): unknown;
   /** Attaches properties to every later event. */
-  register(properties: Record<string, unknown>): unknown;
+  register(properties: SdkProperties): unknown;
 }
-
-/**
- * Who is behind a visit, stamped on every event as `traffic_type` so the dashboard
- * can split the owner and AI agents from real visitors.
- */
-export type TrafficType = 'owner' | 'ai' | 'visitor';
 
 export interface AnalyticsDeps {
   /** The project token. Absent means analytics is off and the SDK is never fetched. */
@@ -78,51 +84,16 @@ export interface Analytics {
 // must not grow this list for the whole session.
 const QUEUE_LIMIT = 50;
 
-type Queued = { event: string; properties: Record<string, unknown> | undefined };
+type Queued = { event: string; properties: SdkProperties | undefined };
 
 type LoadState = 'idle' | 'scheduled' | 'ready' | 'failed';
 
-/** The choices that make this cookieless, with recordings and page context on. */
-function sdkConfig(host: string | undefined): Partial<PostHogConfig> {
-  return {
-    api_host: host,
-    // Pins the defaults PostHog shipped on that date, so a minor version bump
-    // cannot change what is measured.
-    defaults: '2026-08-30',
-    // Nothing is written to cookies or localStorage, so no consent banner is needed.
-    // The price: every full page load is a new anonymous visitor and a new session.
-    persistence: 'memory',
-    // Anonymous events, not person profiles. Nobody is ever identified here.
-    person_profiles: 'identified_only',
-    // Clicks are not auto-captured. The three named events and the pageview stay the vocabulary,
-    // and the extras below add context around them: when a page was left, where the
-    // clicks landed, what threw, and how fast the page loaded.
-    autocapture: false,
-    rageclick: true,
-    capture_dead_clicks: true,
-    capture_heatmaps: true,
-    capture_exceptions: true,
-    capture_performance: { web_vitals: true },
-    // Pageviews come from the router, once per route change. See AnalyticsTracker.
-    capture_pageview: false,
-    capture_pageleave: true,
-    // Recordings need "Record user sessions" switched on in the PostHog project settings.
-    // Memory persistence means each full page load starts a new recording.
-    disable_session_recording: false,
-    // A contact message must not leave the browser: form fields are masked, and request
-    // bodies and headers stay off whatever the project settings ask for. Text the page
-    // shows back to the visitor needs the `ph-no-capture` class.
-    session_recording: { maskAllInputs: true, recordBody: false, recordHeaders: false },
-    disable_surveys: true,
-    disable_product_tours: true,
-    disable_conversations: true,
-    // Let events from automated browsers and named crawlers through. The SDK would drop
-    // them, which hides exactly the AI traffic `traffic_type` exists to label.
-    opt_out_useragent_filter: true,
-    // Feature flags are not used, so skip the /flags request. `advanced_disable_flags`
-    // would also skip the project settings, and the recorder never starts without them.
-    advanced_disable_feature_flags: true,
-  };
+/** Fetches the SDK, then starts it with this site's config and the visit's traffic type. */
+async function startSdk(deps: AnalyticsDeps, token: string): Promise<SdkClient> {
+  const sdk = await deps.loadSdk();
+  sdk.init(token, analyticsSdkConfig(deps.host));
+  sdk.register({ traffic_type: deps.trafficType?.() ?? 'visitor' });
+  return sdk;
 }
 
 export function createAnalytics(deps: AnalyticsDeps): Analytics {
@@ -138,11 +109,8 @@ export function createAnalytics(deps: AnalyticsDeps): Analytics {
 
   function load() {
     if (!token) return;
-    deps
-      .loadSdk()
+    startSdk(deps, token)
       .then((sdk) => {
-        sdk.init(token, sdkConfig(deps.host));
-        sdk.register({ traffic_type: deps.trafficType?.() ?? 'visitor' });
         client = sdk;
         state = 'ready';
         const waiting = queue;
@@ -156,7 +124,7 @@ export function createAnalytics(deps: AnalyticsDeps): Analytics {
       });
   }
 
-  function enqueueOrSend(event: string, properties: Record<string, unknown> | undefined) {
+  function enqueueOrSend(event: string, properties: SdkProperties | undefined) {
     if (!enabled || state === 'failed' || deps.optedOut()) return;
     const item = { event, properties };
     if (state === 'ready') send(item);
@@ -175,7 +143,7 @@ export function createAnalytics(deps: AnalyticsDeps): Analytics {
       deps.whenIdle(load);
     },
     capture(event, ...args) {
-      enqueueOrSend(event, args[0]);
+      enqueueOrSend(event, args.at(0));
     },
     pageview(url) {
       enqueueOrSend('$pageview', { $current_url: url });
@@ -194,28 +162,32 @@ export function privacyOptOut(signals: {
 
 const DEFAULT_HOST = 'https://us.i.posthog.com';
 
+/** A trimmed, non-blank string env value, or undefined for anything else. */
+function envString<E>(env: E, key: string): string | undefined {
+  if (typeof env !== 'object' || env === null || !(key in env)) return undefined;
+  const value: unknown = Reflect.get(env, key);
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
 /** Reads the two public build-time values. A blank token counts as no token. */
-export function readAnalyticsConfig(env: Record<string, unknown>): {
+export function readAnalyticsConfig<E>(env: E): {
   token: string | undefined;
   host: string;
 } {
-  const rawToken = env.VITE_POSTHOG_PROJECT_TOKEN;
-  const token =
-    typeof rawToken === 'string' && rawToken.trim() !== '' ? rawToken.trim() : undefined;
-  const rawHost = env.VITE_POSTHOG_HOST;
-  const host =
-    typeof rawHost === 'string' && rawHost.trim() !== ''
-      ? rawHost.trim().replace(/\/+$/, '')
-      : DEFAULT_HOST;
+  const token = envString(env, 'VITE_POSTHOG_PROJECT_TOKEN');
+  const host = envString(env, 'VITE_POSTHOG_HOST')?.replace(/\/+$/, '') ?? DEFAULT_HOST;
   return { token, host };
 }
+
+const IDLE_TIMEOUT_MS = 4000;
+const IDLE_FALLBACK_MS = 2000;
 
 /** `requestIdleCallback` where it exists, and a short timer on Safari. */
 function whenBrowserIdle(run: () => void): void {
   if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(run, { timeout: 4000 });
+    window.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
   } else {
-    setTimeout(run, 2000);
+    setTimeout(run, IDLE_FALLBACK_MS);
   }
 }
 
@@ -225,52 +197,6 @@ function browserOptedOut(): boolean {
   return privacyOptOut({
     doNotTrack: nav.doNotTrack ?? nav.msDoNotTrack,
     globalPrivacyControl: nav.globalPrivacyControl,
-  });
-}
-
-const OWNER_KEY = 'portfolio-owner';
-
-/** Names AI agents put in the user agent, plus the flags browser automation leaves behind. */
-const AI_AGENT_PATTERN =
-  /GPTBot|ChatGPT|OAI-SearchBot|ClaudeBot|Claude-User|Claude-SearchBot|anthropic|PerplexityBot|Perplexity-User|Google-Extended|Gemini|Bytespider|CCBot|Amazonbot|Applebot-Extended|cohere|MistralAI|HeadlessChrome|PhantomJS/i;
-
-/**
- * Decides who is behind a visit. Owner wins, so a headless browser Alex drives
- * himself still counts as him. Browser automation (Playwright, Selenium, headless
- * Chrome) and AI agents that name themselves count as `ai`. An agent that drives
- * a normal browser and says nothing looks like a visitor, and no check here can
- * catch it.
- */
-export function classifyTraffic(signals: {
-  owner: boolean;
-  webdriver?: boolean;
-  userAgent?: string;
-}): TrafficType {
-  if (signals.owner) return 'owner';
-  if (signals.webdriver === true || AI_AGENT_PATTERN.test(signals.userAgent ?? '')) return 'ai';
-  return 'visitor';
-}
-
-/**
- * Open the site once with `?owner=1` to mark this browser as Alex's, and `?owner=0`
- * to clear it. The mark is a label in this browser's own storage, not a credential:
- * anyone who sets it only relabels their own traffic. Visitors never get anything
- * written, because only these two explicit URLs write.
- */
-function browserTrafficType(): TrafficType {
-  let owner = false;
-  try {
-    const flag = new URLSearchParams(window.location.search).get('owner');
-    if (flag === '1') localStorage.setItem(OWNER_KEY, '1');
-    if (flag === '0') localStorage.removeItem(OWNER_KEY);
-    owner = localStorage.getItem(OWNER_KEY) === '1';
-  } catch {
-    // Storage can be blocked. The visit is then judged on its other signals.
-  }
-  return classifyTraffic({
-    owner,
-    webdriver: navigator.webdriver,
-    userAgent: navigator.userAgent,
   });
 }
 

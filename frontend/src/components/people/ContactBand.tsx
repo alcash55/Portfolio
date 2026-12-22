@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Chapter } from '~/components/home/Chapter';
 import { ContactForm } from '~/components/contact/ContactForm';
 import { CONTACT_BAND } from '~/content/people';
@@ -7,7 +8,7 @@ import { CONTACT_BAND } from '~/content/people';
 const BAND = 'pb-[96px] min-[900px]:pb-[96px]';
 
 /** Chapter 13: the invitation and the message form. The links live in the footer. */
-export function ContactBand() {
+export function ContactBand(): ReactElement {
   return (
     <Chapter
       id={CONTACT_BAND.id}

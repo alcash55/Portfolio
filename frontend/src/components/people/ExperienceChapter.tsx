@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { ExperienceSpec, ExperienceWriteUp } from '~/content/people';
@@ -21,7 +22,7 @@ export interface ExperienceChapterProps {
   figure?: ReactNode;
 }
 
-export function ExperienceChapter({ spec, figure }: ExperienceChapterProps) {
+export function ExperienceChapter({ spec, figure }: ExperienceChapterProps): ReactElement {
   return (
     <Chapter
       id={spec.id}

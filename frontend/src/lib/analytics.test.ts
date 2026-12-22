@@ -3,12 +3,12 @@ import {
   ANALYTICS_EVENTS,
   createAnalytics,
   addIngestPreconnect,
-  classifyTraffic,
   privacyOptOut,
   readAnalyticsConfig,
   type AnalyticsDeps,
   type SdkClient,
 } from './analytics';
+import { classifyTraffic } from './trafficType';
 
 /** A stand-in for the SDK. The unit suite never opens a socket to an ingest host. */
 function fakeSdk() {
@@ -204,16 +204,20 @@ describe('when the visitor opted out of tracking', () => {
 
 describe('privacyOptOut', () => {
   it.each([
-    ['Do Not Track on', { doNotTrack: '1' }, true],
-    ['Do Not Track "yes" (old Firefox)', { doNotTrack: 'yes' }, true],
-    ['Global Privacy Control on', { globalPrivacyControl: true }, true],
-    ['both on', { doNotTrack: '1', globalPrivacyControl: true }, true],
-    ['Do Not Track off', { doNotTrack: '0' }, false],
-    ['Do Not Track unspecified', { doNotTrack: 'unspecified' }, false],
-    ['no signal at all', {}, false],
-    ['Do Not Track null', { doNotTrack: null }, false],
-  ])('%s -> %s', (_name, navigatorLike, expected) => {
-    expect(privacyOptOut(navigatorLike)).toBe(expected);
+    { name: 'Do Not Track on', signals: { doNotTrack: '1' }, expected: true },
+    { name: 'Do Not Track "yes" (old Firefox)', signals: { doNotTrack: 'yes' }, expected: true },
+    { name: 'Global Privacy Control on', signals: { globalPrivacyControl: true }, expected: true },
+    {
+      name: 'both on',
+      signals: { doNotTrack: '1', globalPrivacyControl: true },
+      expected: true,
+    },
+    { name: 'Do Not Track off', signals: { doNotTrack: '0' }, expected: false },
+    { name: 'Do Not Track unspecified', signals: { doNotTrack: 'unspecified' }, expected: false },
+    { name: 'no signal at all', signals: {}, expected: false },
+    { name: 'Do Not Track null', signals: { doNotTrack: null }, expected: false },
+  ])('$name -> $expected', ({ signals, expected }) => {
+    expect(privacyOptOut(signals)).toBe(expected);
   });
 });
 
@@ -304,7 +308,7 @@ describe('ANALYTICS_EVENTS', () => {
 });
 
 // Compile-time checks. `bunx tsc --noEmit` fails if a line below stops erroring.
-export function typeChecks() {
+export function typeChecks(): void {
   const analytics = createAnalytics({
     token: undefined,
     host: undefined,

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Fragment, useEffect, useState, type RefObject } from 'react';
 import { CHECK_ROWS, checkRowsFrom, type CheckRow } from '~/content/checks';
 import { apiUrl } from '~/lib/apiUrl';
@@ -69,12 +70,40 @@ function useCheckRows(ref: RefObject<Element | null>, load: LoadActions): readon
   return rows;
 }
 
+interface CheckListItemProps {
+  readonly row: CheckRow;
+  readonly index: number;
+  readonly shown: boolean;
+}
+
+function CheckListItem({ row, index, shown }: CheckListItemProps): ReactElement {
+  return (
+    <li className={shown ? ROW : `${ROW} max-[900px]:hidden`} style={cssVars({ '--i': index })}>
+      <span className={ICON}>
+        <Spinner />
+        <Tick />
+      </span>
+      <span className={NAME}>
+        <code className={ACTION}>
+          <Breakable name={row.name} />
+        </code>
+        <span className={DOES}>{row.does}</span>
+      </span>
+      <span className={PASSED}>Passed</span>
+    </li>
+  );
+}
+
 /**
  * A pull request checks panel with every row passed. That is the state the server
  * sends. In the browser each row plays a spinner and then its tick while the panel
  * is in view, and replays on the next visit. Reduced motion leaves it still.
  */
-export function ChecksFigure({ loadActions = loadFromApi }: { loadActions?: LoadActions }) {
+export function ChecksFigure({
+  loadActions = loadFromApi,
+}: {
+  loadActions?: LoadActions;
+}): ReactElement {
   const [ref, run] = useInView<HTMLDivElement>(0.4);
   const rows = useCheckRows(ref, loadActions);
   const [open, setOpen] = useState(false);
@@ -90,23 +119,7 @@ export function ChecksFigure({ loadActions = loadFromApi }: { loadActions?: Load
       </div>
       <ul className={LIST} aria-label={`The ${countWord(total)} actions in the repo, each passing`}>
         {rows.map((row, i) => (
-          <li
-            key={row.name}
-            className={open || i < SHOWN_ON_PHONE ? ROW : `${ROW} max-[900px]:hidden`}
-            style={cssVars({ '--i': i })}
-          >
-            <span className={ICON}>
-              <Spinner />
-              <Tick />
-            </span>
-            <span className={NAME}>
-              <code className={ACTION}>
-                <Breakable name={row.name} />
-              </code>
-              <span className={DOES}>{row.does}</span>
-            </span>
-            <span className={PASSED}>Passed</span>
-          </li>
+          <CheckListItem key={row.name} row={row} index={i} shown={open || i < SHOWN_ON_PHONE} />
         ))}
       </ul>
       {hidden > 0 && !open ? (

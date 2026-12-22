@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactForm } from './ContactForm';
+import { defined } from '~/test/dom';
 
 const LINKEDIN = 'https://www.linkedin.com/in/alexander-cash/';
 const LINKEDIN_NAME = /^LinkedIn/;
@@ -119,7 +120,7 @@ describe('ContactForm', () => {
 
     const summary = screen.getByRole('heading', { name: 'Check these fields before sending.' });
     expect(summary).toHaveFocus();
-    const list = within(summary.parentElement as HTMLElement);
+    const list = within(defined(summary.parentElement, 'summary parent'));
     expect(list.getByRole('link', { name: 'Enter your name.' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: 'Enter your email address.' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: 'Enter a message.' })).toBeInTheDocument();
@@ -204,12 +205,12 @@ describe('ContactForm', () => {
   });
 
   it.each([
-    [429, 'Too many messages. Wait a moment and try again.', 'Send message'],
-    [400, 'Please check your details and try again.', 'Send message'],
-    [502, "Couldn't send that. Try again in a minute.", 'Try again'],
+    { status: 429, copy: 'Too many messages. Wait a moment and try again.', label: 'Send message' },
+    { status: 400, copy: 'Please check your details and try again.', label: 'Send message' },
+    { status: 502, copy: "Couldn't send that. Try again in a minute.", label: 'Try again' },
   ])(
-    'on HTTP %i shows an alert, keeps the typing and offers LinkedIn',
-    async (status, copy, label) => {
+    'on HTTP $status shows an alert, keeps the typing and offers LinkedIn',
+    async ({ status, copy, label }) => {
       const { user } = setup(vi.fn<typeof fetch>().mockResolvedValue(reply(status)));
       await fillValid(user);
       await user.click(field.send());

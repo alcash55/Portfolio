@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { useState } from 'react';
 import type { GallerySlide } from '~/content/projects';
 import { Clip } from './Clip';
@@ -35,15 +36,17 @@ interface GalleryProps {
  * last wraps to the first. With two or more clips a row of thumbnails picks one.
  * The caption is a live region so a screen reader hears each change.
  */
-export function Gallery({ name, slides, framed = false }: GalleryProps) {
+export function Gallery({ name, slides, framed = false }: GalleryProps): ReactElement {
   const [index, setIndex] = useState(0);
   const [playRequest, setPlayRequest] = useState(0);
-  const current = slides[index] ?? slides[0];
+  const current = slides.at(index) ?? slides.at(0);
 
   const show = (next: number) => {
     setIndex(next);
     setPlayRequest((n) => n + 1);
   };
+
+  if (!current) return <figure className={FIGURE} aria-label={`${name} gameplay clips`} />;
 
   return (
     <figure className={FIGURE} aria-label={`${name} gameplay clips`}>

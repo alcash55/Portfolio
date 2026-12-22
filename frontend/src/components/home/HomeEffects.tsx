@@ -82,7 +82,7 @@ function useInPageLinks() {
 }
 
 /** Client-only behavior for the home page. Renders nothing, and nothing here is needed to read the page. */
-export function HomeEffects() {
+export function HomeEffects(): null {
   useScrollReveal();
   useInPageLinks();
   return null;

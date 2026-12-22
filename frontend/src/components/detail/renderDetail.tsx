@@ -1,5 +1,6 @@
 import {
   Outlet,
+  type AnyRouter,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -7,7 +8,7 @@ import {
   createRouter,
   useParams,
 } from '@tanstack/react-router';
-import { render } from '@testing-library/react';
+import { render, type RenderResult } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { stubIntersectionObserver, stubMedia } from '../figures/figureTestKit';
 import { ProjectDetail } from './ProjectDetail';
@@ -18,7 +19,10 @@ import { DETAILS, getDetail, type DetailSlug } from '~/content/projects';
  * routes the page links to. The app's own route tree renders <html>, which
  * cannot mount in jsdom, so route wiring is covered by the browser suite.
  */
-export async function renderDetail(slug: DetailSlug, options: { form?: ReactNode } = {}) {
+export async function renderDetail(
+  slug: DetailSlug,
+  options: { form?: ReactNode } = {},
+): Promise<RenderResult & { router: AnyRouter }> {
   stubIntersectionObserver();
   stubMedia();
   const rootRoute = createRootRoute({ component: Outlet });

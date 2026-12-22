@@ -2,17 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { EXPERIENCE_SLUGS, PROJECT_SLUGS, findExperience, findProject } from './pages';
 import { siteStats, testCountStat } from '~/lib/siteStats';
 import { EXPERIENCE } from './people';
+import { allStrings } from '~/test/allStrings';
 import { DETAILS, DETAIL_SLUGS, countFlows, getDetail, nextAfter, type Detail } from './projects';
 
 const all: readonly Detail[] = DETAIL_SLUGS.map((slug) => DETAILS[slug]);
-
-/** Every string reachable from a value, so one check covers every field. */
-function strings(value: unknown): string[] {
-  if (typeof value === 'string') return [value];
-  if (Array.isArray(value)) return value.flatMap(strings);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(strings);
-  return [];
-}
 
 describe('project and experience data', () => {
   it('has one entry per page the router knows, named like its h1', () => {
@@ -132,7 +125,7 @@ describe('project and experience data', () => {
 
   it('ships no comp-only placeholder and no em dash in any string', () => {
     for (const { slug, ...rest } of all) {
-      for (const s of strings(rest)) {
+      for (const s of allStrings(rest)) {
         expect(s, `${slug}: ${s}`).not.toMatch(/\[[A-Z ]+(?::[^\]]*)?\]/);
         expect(s, `${slug}: ${s}`).not.toContain('—');
       }
@@ -140,7 +133,7 @@ describe('project and experience data', () => {
   });
 
   it('states no check count for the NCR pull request step, since no source gives one', () => {
-    const labels = strings(DETAILS['ncr-voyix-docs'].diagram);
+    const labels = allStrings(DETAILS['ncr-voyix-docs'].diagram);
     expect(labels.filter((s) => /\b(three|3)\s+checks?\b/i.test(s))).toEqual([]);
     expect(labels).toContain('Spelling, Markdown, alt text');
   });

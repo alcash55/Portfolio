@@ -204,12 +204,11 @@ test.describe('home on a phone and a small tablet', () => {
         await page.goto('/');
         const chapters = await page.locator('.chapter .pair:has(> figure)').evaluateAll((pairs) =>
           pairs.map((pair) => {
-            const prose = pair.querySelector(':scope > .prose')!.getBoundingClientRect();
-            const figure = pair.querySelector(':scope > figure')!.getBoundingClientRect();
-            return {
-              id: pair.closest('section')!.id,
-              figureBelowTextBy: figure.top - prose.bottom,
-            };
+            const prose = pair.querySelector(':scope > .prose')?.getBoundingClientRect();
+            const figure = pair.querySelector(':scope > figure')?.getBoundingClientRect();
+            const section = pair.closest('section');
+            if (!prose || !figure || !section) throw new Error('A chapter pair is missing a part');
+            return { id: section.id, figureBelowTextBy: figure.top - prose.bottom };
           }),
         );
         // Guards the selector: a markup change must not leave this checking nothing.

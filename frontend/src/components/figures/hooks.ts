@@ -24,10 +24,9 @@ export function useSeenInView<T extends Element>(
     if (!el || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setSeen(true);
-          observer.disconnect();
-        }
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setSeen(true);
+        observer.disconnect();
       },
       { threshold },
     );
@@ -39,7 +38,7 @@ export function useSeenInView<T extends Element>(
 
 /** Custom properties are not in CSSProperties. This is the one place that says so. */
 export function cssVars(vars: Readonly<Record<`--${string}`, string | number>>): CSSProperties {
-  return vars as CSSProperties;
+  return Object.assign<CSSProperties, typeof vars>({}, vars);
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 import { EXPERIENCE, type ExperienceSpec } from '~/content/people';
 import { ContactBand } from './ContactBand';
@@ -11,7 +12,7 @@ export interface PeopleSectionsProps {
 }
 
 /** Chapters 8 to 13: three experience chapters, Education, Certificates, and the contact band. */
-export function PeopleSections({ figures = {} }: PeopleSectionsProps) {
+export function PeopleSections({ figures = {} }: PeopleSectionsProps): ReactElement {
   return (
     <>
       {EXPERIENCE.map((spec) => (

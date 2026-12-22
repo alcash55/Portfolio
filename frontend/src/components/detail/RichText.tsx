@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Fragment } from 'react';
 
 // The Tailwind base sets a ui-monospace stack, which picks a different face on some systems.
@@ -5,7 +6,7 @@ import { Fragment } from 'react';
 const CODE = 'font-[monospace]';
 
 /** Page strings mark code with backticks. A lone backtick stays a literal character. */
-export function RichText({ text }: { text: string }) {
+export function RichText({ text }: { text: string }): ReactElement {
   // split() with one capture group puts the code spans at the odd indexes.
   const parts = text.split(/`([^`]+)`/);
   return (

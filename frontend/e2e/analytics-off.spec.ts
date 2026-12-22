@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { watchForSdk } from './sdkSpy';
+import { watchForSdk } from './watchForSdk';
 
 // The default build has no PostHog token. The fixtures already fail any request that
 // leaves 127.0.0.1, so these assert the finer points of the disabled path.

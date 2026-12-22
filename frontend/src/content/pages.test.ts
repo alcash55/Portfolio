@@ -29,17 +29,14 @@ describe('project pages', () => {
   });
 
   it.each([
-    ['portfolio-website', 'Portfolio Website', 'Portfolio Website, work by Alex Cash'],
-    [
-      'game-competition-website',
-      'Game Competition Website',
-      'Game Competition Website, work by Alex Cash',
-    ],
-    ['ac-composite-actions', 'AC Composite Actions', 'AC Composite Actions, work by Alex Cash'],
-    ['clipper', 'Clipper', 'Clipper, work by Alex Cash'],
-    ['golem-miners', 'Golem Miners', 'Golem Miners, work by Alex Cash'],
-    ['vscode-royalty-theme', 'VS Code Royalty Theme', 'VS Code Royalty Theme, work by Alex Cash'],
-  ])('%s has the h1 and title from the copy deck', (slug, h1, title) => {
+    { slug: 'portfolio-website', h1: 'Portfolio Website' },
+    { slug: 'game-competition-website', h1: 'Game Competition Website' },
+    { slug: 'ac-composite-actions', h1: 'AC Composite Actions' },
+    { slug: 'clipper', h1: 'Clipper' },
+    { slug: 'golem-miners', h1: 'Golem Miners' },
+    { slug: 'vscode-royalty-theme', h1: 'VS Code Royalty Theme' },
+  ])('$slug has the h1 and title from the copy deck', ({ slug, h1 }) => {
+    const title = `${h1}, work by Alex Cash`;
     expect(findProject(slug)).toMatchObject({ h1, title });
   });
 

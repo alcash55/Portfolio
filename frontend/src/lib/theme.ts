@@ -5,7 +5,7 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number];
 export type ResolvedTheme = 'light' | 'dark';
 
 /** Parses a stored value. Anything that is not a known choice means "system". */
-export function parseThemeChoice(value: unknown): ThemeChoice {
+export function parseThemeChoice<T>(value: T): ThemeChoice {
   return THEME_CHOICES.find((choice) => choice === value) ?? 'system';
 }
 

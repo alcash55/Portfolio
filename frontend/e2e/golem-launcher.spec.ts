@@ -29,10 +29,7 @@ test.describe('Golem Miners launcher', () => {
     await expect(page.locator('#stat')).toHaveText('Ready.');
 
     expect(asked).toHaveLength(1);
-    const config = await page.evaluate(
-      () =>
-        (window as unknown as { __unityConfig: Record<string, string> }).__unityConfig,
-    );
+    const config = await page.evaluate(() => Reflect.get(window, '__unityConfig'));
     expect(config).toMatchObject({
       dataUrl: `Build/${TAG}/WebGL.data.unityweb`,
       frameworkUrl: `Build/${TAG}/WebGL.framework.js.unityweb`,

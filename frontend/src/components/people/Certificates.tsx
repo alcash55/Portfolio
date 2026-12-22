@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Chapter } from '~/components/home/Chapter';
 import { NOTE, TEXT_LINK } from '~/components/home/homeStyles';
 import {
@@ -27,7 +28,7 @@ const slides = CERTIFICATES.map((cert) => ({
 }));
 
 /** Chapter 12: the Master.dev certificates, as text rows and a strip of the originals. */
-export function Certificates() {
+export function Certificates(): ReactElement {
   return (
     <Chapter
       id={CHAPTER.id}

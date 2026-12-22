@@ -12,11 +12,11 @@ export interface CheckRow {
 }
 
 /** Turns a GET /api/v1/ci-actions body into actions. Null means it held none worth showing. */
-function parseActions(input: unknown): readonly RepoAction[] | null {
+function parseActions<T>(input: T): readonly RepoAction[] | null {
   if (typeof input !== 'object' || input === null) return null;
   const list: unknown = 'actions' in input ? input.actions : undefined;
   if (!Array.isArray(list)) return null;
-  const actions = list.flatMap((item: unknown): RepoAction[] => {
+  const actions = list.flatMap(<I>(item: I): RepoAction[] => {
     if (typeof item !== 'object' || item === null) return [];
     const name: unknown = 'name' in item ? item.name : undefined;
     const description: unknown = 'description' in item ? item.description : undefined;
@@ -57,7 +57,16 @@ export async function fetchCiActions(deps: CiActionsDeps): Promise<readonly Repo
 
 const NO_DESCRIPTION = 'Runs from my other repos';
 
+const nonEmpty = (text: string) => (text === '' ? undefined : text);
+
 const stripFullStop = (text: string) => text.replace(/\.$/, '');
+
+export interface CheckRowSources {
+  /** Hand-written descriptions by action name. They also set the order. */
+  readonly written: Readonly<Record<string, string>>;
+  /** Shown when the API gave no actions. */
+  readonly fallback: readonly CheckRow[];
+}
 
 /**
  * One row per action the repo has. Written descriptions win and set the order. Actions
@@ -66,8 +75,7 @@ const stripFullStop = (text: string) => text.replace(/\.$/, '');
  */
 export function buildCheckRows(
   actions: readonly RepoAction[] | null,
-  written: Readonly<Record<string, string>>,
-  fallback: readonly CheckRow[],
+  { written, fallback }: CheckRowSources,
 ): readonly CheckRow[] {
   if (!actions) return fallback;
   const order = Object.keys(written);
@@ -76,10 +84,13 @@ export function buildCheckRows(
     return at === -1 ? order.length : at;
   };
   return [...actions]
-    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+    .sort((a, b) => {
+      const byRank = rank(a.name) - rank(b.name);
+      return byRank === 0 ? a.name.localeCompare(b.name) : byRank;
+    })
     .map((action) => ({
       name: action.name,
-      does: written[action.name] ?? (stripFullStop(action.description) || NO_DESCRIPTION),
+      does: written[action.name] ?? nonEmpty(stripFullStop(action.description)) ?? NO_DESCRIPTION,
     }));
 }
 

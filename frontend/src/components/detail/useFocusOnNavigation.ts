@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { DetailSlug } from '~/content/projects';
 
 /**
@@ -7,7 +7,7 @@ import type { DetailSlug } from '~/content/projects';
  * reader announces the new page. The first load is left alone: the browser
  * already starts at the top, and focus there would show a ring nobody asked for.
  */
-export function useFocusOnNavigation(slug: DetailSlug) {
+export function useFocusOnNavigation(slug: DetailSlug): RefObject<HTMLHeadingElement | null> {
   const ref = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   useEffect(() => {

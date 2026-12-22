@@ -20,6 +20,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 // Everything a test count can depend on. Build output and the generated file itself
 // are left out, so writing the result does not invalidate it.
+const FINGERPRINT_LENGTH = 16;
+const MAX_BUFFER_BYTES = 64 * 1024 * 1024;
 const TREES = ['src', 'e2e', 'scripts'];
 const ROOT_FILES = [
   'package.json',
@@ -96,7 +98,7 @@ export async function fingerprintTree(root) {
     hash.update(`${relative(root, file)}\0`);
     hash.update(body);
   }
-  return hash.digest('hex').slice(0, 16);
+  return hash.digest('hex').slice(0, FINGERPRINT_LENGTH);
 }
 
 async function recordedFingerprint(out) {
@@ -116,7 +118,7 @@ const fileExists = (path) =>
 /** Runs one runner's list mode and returns what it printed. */
 export function defaultRun(root) {
   const timeout = 180_000;
-  const options = { cwd: root, timeout, maxBuffer: 64 * 1024 * 1024 };
+  const options = { cwd: root, timeout, maxBuffer: MAX_BUFFER_BYTES };
   const commands = {
     unit: [
       'node_modules/vitest/vitest.mjs',
@@ -155,12 +157,15 @@ export async function generateSiteStats({
   const fingerprint = await fingerprintTree(root);
   if ((await recordedFingerprint(out)) === fingerprint) return { status: 'unchanged' };
 
+  const notes = [];
   const attempt = async (kinds, count) => {
     try {
       const counts = await Promise.all(kinds.map(async (kind) => count(await runner(kind))));
       return counts.reduce((sum, n) => sum + n, 0);
     } catch (error) {
-      log(`site stats: could not count ${kinds.join(' and ')} tests (${describeError(error)})`);
+      notes.push(
+        `site stats: could not count ${kinds.join(' and ')} tests (${describeError(error)})`,
+      );
       return null;
     }
   };
@@ -169,6 +174,7 @@ export async function generateSiteStats({
     attempt(['unit'], countVitestTests),
     attempt(['e2e', 'analytics'], countPlaywrightTests),
   ]);
+  for (const note of notes) await Promise.resolve(log(note));
 
   // An incomplete result gets an empty fingerprint so the next run tries again.
   const complete = unitTests !== null && browserTests !== null;
@@ -187,7 +193,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ),
     (error) => {
       // A failed count costs one fact on one page. It never stops a build.
-      console.warn(`site stats: skipped (${describeError(error)})`);
+      console.warn('site stats: skipped', { reason: describeError(error) });
     },
   );
 }

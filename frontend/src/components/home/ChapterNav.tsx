@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import {
   CHAPTER_COUNT,
   CHAPTER_GROUPS,
@@ -48,13 +49,46 @@ const INDEX_ROW = [
 ].join(' ');
 const INDEX_NUMBER = 'text-[0.875rem] text-ink-3 tabular-nums';
 
+interface IndexListProps {
+  readonly current: number;
+  readonly onPick: (id: string) => void;
+}
+
+function IndexList({ current, onPick }: IndexListProps): ReactElement {
+  return (
+    <nav aria-label={CHAPTER_INDEX_TITLE}>
+      {CHAPTER_GROUPS.map((group) => (
+        <section key={group.label} className={INDEX_GROUP}>
+          <h3 className={INDEX_GROUP_TITLE}>{group.label}</h3>
+          <ol>
+            {group.items.map((item) => (
+              <li key={item.n}>
+                <a
+                  className={INDEX_ROW}
+                  href={`#${item.id}`}
+                  data-n={item.n}
+                  aria-current={item.n === current ? 'true' : undefined}
+                  onClick={() => onPick(item.id)}
+                >
+                  <span className={INDEX_NUMBER}>{chapterNumber(item.n)}</span>
+                  <span>{item.title}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </nav>
+  );
+}
+
 /**
  * Header counter ("06 / 12 . Golem Miners") and the chapter index it opens.
  * The index is a native popover, so Esc, light dismiss and focus return come
  * from the browser. The list is in the server HTML. Only the counter and the
  * current-row mark need script.
  */
-export function ChapterNav() {
+export function ChapterNav(): ReactElement {
   const current = useCurrentChapter();
   const { popoverRef, onKeyDown, onPick } = useChapterIndex();
   const title = chapterTitle(current);
@@ -96,29 +130,7 @@ export function ChapterNav() {
         <h2 id="cidx-h" className={INDEX_TITLE}>
           {CHAPTER_INDEX_TITLE}
         </h2>
-        <nav aria-label={CHAPTER_INDEX_TITLE}>
-          {CHAPTER_GROUPS.map((group) => (
-            <section key={group.label} className={INDEX_GROUP}>
-              <h3 className={INDEX_GROUP_TITLE}>{group.label}</h3>
-              <ol>
-                {group.items.map((item) => (
-                  <li key={item.n}>
-                    <a
-                      className={INDEX_ROW}
-                      href={`#${item.id}`}
-                      data-n={item.n}
-                      aria-current={item.n === current ? 'true' : undefined}
-                      onClick={() => onPick(item.id)}
-                    >
-                      <span className={INDEX_NUMBER}>{chapterNumber(item.n)}</span>
-                      <span>{item.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
-        </nav>
+        <IndexList current={current} onPick={onPick} />
       </div>
     </>
   );

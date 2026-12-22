@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { useEffect, useRef } from 'react';
 
 const LINE = 'pointer-events-none absolute inset-x-0 -bottom-px h-[3px] print:hidden';
@@ -16,7 +17,7 @@ const FILL = [
  * drive it where they exist. This effect covers the rest and never touches the
  * transform where CSS already owns it.
  */
-export function ReadingLine() {
+export function ReadingLine(): ReactElement {
   const fill = useRef<HTMLElement>(null);
 
   useEffect(() => {
