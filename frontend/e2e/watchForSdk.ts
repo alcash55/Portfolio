@@ -13,6 +13,7 @@ export function watchForSdk(page: Page): string[] {
       if ((await response.text()).includes('__PosthogExtensions__')) hits.push(response.url());
     } catch {
       // A script that was canceled mid-flight has no body to read.
+      return;
     }
   });
   return hits;

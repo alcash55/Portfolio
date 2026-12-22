@@ -30,12 +30,15 @@ describe('/contact route', () => {
 
 type Handler = (ctx: { next: () => unknown }) => Promise<unknown>;
 
+function isHandler<T>(value: T): value is T & Handler {
+  return typeof value === 'function';
+}
+
 async function getResume(): Promise<{ result: unknown; next: ReturnType<typeof vi.fn> }> {
   const { Route } = await import('./resume');
   const handlers = Route.options.server?.handlers;
-  const get = (typeof handlers === 'object' && handlers && 'GET' in handlers
-    ? handlers.GET
-    : undefined) as unknown as Handler;
+  const get = typeof handlers === 'object' && handlers && 'GET' in handlers ? handlers.GET : null;
+  if (!isHandler(get)) throw new Error('The resume route has no GET handler function');
   const next = vi.fn(() => ({ isNext: true }));
   return { result: await get({ next }), next };
 }
@@ -50,8 +53,8 @@ describe('/resume route', () => {
     vi.stubGlobal('fetch', fetchImpl);
     const { result, next } = await getResume();
     expect(next).not.toHaveBeenCalled();
-    expect(result).toBeInstanceOf(Response);
-    const res = result as Response;
+    if (!(result instanceof Response)) throw new Error('Expected the PDF response');
+    const res = result;
     expect(res.headers.get('Content-Type')).toBe('application/pdf');
     expect(await res.text()).toBe('%PDF-1.7');
     expect(String(fetchImpl.mock.calls[0]?.[0])).toMatch(/\/api\/v1\/resume$/);

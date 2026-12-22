@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { EXPERIENCE } from '~/content/people';
 import { renderInRouter } from './renderInRouter';
 import { ExperienceChapter } from './ExperienceChapter';
+import { nth } from '~/test/dom';
 
-const [solea, voyix, health] = EXPERIENCE;
-if (!solea || !voyix || !health) throw new Error('experience content missing');
+const solea = nth(EXPERIENCE, 0);
+const voyix = nth(EXPERIENCE, 1);
+const health = nth(EXPERIENCE, 2);
 
 describe('ExperienceChapter', () => {
   it('names the section with its heading and shows the overline, role and lead', async () => {

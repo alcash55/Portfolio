@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import { HomeHeader } from '~/components/home/HomeHeader';
 import { MenuControl } from './MenuControl';
@@ -53,7 +54,13 @@ function Logo() {
   );
 }
 
-export function Header({ current, isHome = false }: { current: NavId | null; isHome?: boolean }) {
+export function Header({
+  current,
+  isHome = false,
+}: {
+  current: NavId | null;
+  isHome?: boolean;
+}): ReactElement {
   return (
     <header className={HEADER}>
       <div className={isHome ? ROW_HOME : ROW}>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EDUCATION } from '~/content/people';
 import { PhotoCarousel } from './PhotoCarousel';
+import { fakeMediaQuery, nth } from '~/test/dom';
 
 const WIDTH = 400;
 let scrollTo: ReturnType<typeof vi.fn>;
@@ -43,8 +44,8 @@ describe('PhotoCarousel', () => {
     expect(within(region).queryByRole('list')).not.toBeInTheDocument();
     const slides = within(region).getAllByRole('group');
     expect(slides).toHaveLength(TOTAL);
-    expect(slides[0]).toHaveAccessibleName(`1 of ${TOTAL}`);
-    expect(slides[0]).toHaveAttribute('aria-roledescription', 'slide');
+    expect(nth(slides, 0)).toHaveAccessibleName(`1 of ${TOTAL}`);
+    expect(nth(slides, 0)).toHaveAttribute('aria-roledescription', 'slide');
     expect(within(region).getByRole('img', { name: EDUCATION.photos[0].alt })).toHaveAttribute(
       'width',
       String(EDUCATION.photos[0].width),
@@ -127,7 +128,7 @@ describe('PhotoCarousel', () => {
 
   it('scrolls without animation when the visitor prefers reduced motion', async () => {
     window.matchMedia = (query: string) =>
-      ({ matches: query === '(prefers-reduced-motion: reduce)', media: query }) as MediaQueryList;
+      fakeMediaQuery(query, query === '(prefers-reduced-motion: reduce)');
     const { user, next } = setup();
     await user.click(next());
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'auto' }));

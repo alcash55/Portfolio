@@ -1,9 +1,8 @@
-// Guards against a `VITE_`-prefixed env var that holds a credential-shaped
-// value. Vite inlines every `VITE_`-prefixed value into the client bundle
-// verbatim, so a value like this shipping to every visitor is not a bug
-// class this app has room to repeat: a Discord webhook set as
-// VITE_WEBHOOK_URL did exactly that for roughly two years before the
-// contact form moved server-side (issue #29).
+// Guards against an env var with the VITE_ prefix that holds a credential-shaped
+// value. Vite inlines every VITE_ prefixed value into the client bundle
+// verbatim. A credential reaching every visitor that way is a bug class this app
+// cannot afford to repeat. A Discord webhook set as VITE_WEBHOOK_URL did exactly
+// that for roughly two years before the contact form moved server-side (issue 29).
 //
 // Matched against the *value*, not the variable name. VITE_POSTHOG_PROJECT_TOKEN
 // is a write-only ingest key that is meant to ship in the bundle (see

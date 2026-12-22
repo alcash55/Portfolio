@@ -19,11 +19,10 @@ function subscribeChoice(onChange: () => void): () => void {
   choiceListeners.add(onChange);
   const onStorage = (event: StorageEvent) => {
     // Another tab changed the theme. null means storage was cleared.
-    if (event.key === THEME_STORAGE_KEY || event.key === null) {
-      memoryChoice = null;
-      applyTheme(readStoredTheme(), document.documentElement);
-      onChange();
-    }
+    if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+    memoryChoice = null;
+    applyTheme(readStoredTheme(), document.documentElement);
+    onChange();
   };
   window.addEventListener('storage', onStorage);
   return () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DETAILS, DETAIL_SLUGS, type Diagram } from '~/content/projects';
 import { layoutDiagram, wrapLabel } from './diagramLayout';
+import { nth } from '~/test/dom';
 
 const NODE_W = 216;
 const NODE_H = 72;
@@ -39,7 +40,7 @@ describe('wrapLabel', () => {
 describe('layoutDiagram', () => {
   it('draws a straight edge between two nodes in a row, with an arrowhead on the target', () => {
     const { edges } = layoutDiagram(pair);
-    const edge = edges[0];
+    const edge = nth(edges, 0);
     expect(edge?.path).toBe('M216 36L266 36');
     expect(edge?.head).toBe('M256 30L266 36L256 42');
   });

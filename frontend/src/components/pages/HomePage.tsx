@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 import { ChecksFigure, Gallery, HomeDiagram, RevealVideo } from '~/components/figures';
 import { Home } from '~/components/home/Home';
@@ -41,7 +42,7 @@ const PROJECT_FIGURES: Partial<Record<ProjectSlug, ReactNode>> = {
   'vscode-royalty-theme': mediaFigure('vscode-royalty-theme'),
 };
 
-export function HomePage() {
+export function HomePage(): ReactElement {
   return (
     <Home
       figures={PROJECT_FIGURES}

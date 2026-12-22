@@ -50,14 +50,14 @@ describe('Focus after a client-side navigation', () => {
   );
 
   it('leaves focus alone on the first load, even when Strict Mode runs effects twice', async () => {
-    await renderShell('/', { '/': home }, { strict: true });
+    await renderShell('/', { bodies: { '/': home }, strict: true });
     await screen.findByRole('heading', { name: 'Home headline' });
     expect(document.body).toHaveFocus();
   });
 
   it('moves focus to the h1 of the new page', async () => {
     const user = userEvent.setup();
-    await renderShell('/projects/clipper', { '/': home });
+    await renderShell('/projects/clipper', { bodies: { '/': home } });
     await user.click(
       within(screen.getByRole('banner')).getByRole('link', { name: 'Alex Cash, home' }),
     );
@@ -66,7 +66,7 @@ describe('Focus after a client-side navigation', () => {
 
   it('moves focus to the hash target when the link names one', async () => {
     const user = userEvent.setup();
-    await renderShell('/projects/clipper', { '/': home });
+    await renderShell('/projects/clipper', { bodies: { '/': home } });
     const nav = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Primary' });
     await user.click(within(nav).getByRole('link', { name: 'Projects' }));
     expect(await screen.findByRole('heading', { name: 'Projects heading' })).toHaveFocus();

@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONTACT_TIMEOUT_MS, sendContact } from './sendContact';
+import { defined, nth } from '~/test/dom';
 
 const values = { name: 'Ada Lovelace', email: 'ada@example.com', message: 'Hello there.' };
 const apiUrl = 'https://api.test';
 
-function reply(status: number, body: unknown = {}): Response {
+interface ReplyBody {
+  readonly status?: string;
+  readonly error?: string;
+}
+
+function reply(status: number, body: ReplyBody = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -18,7 +24,7 @@ describe('sendContact', () => {
   });
 
   it('posts trimmed JSON with an empty honeypot to the contact endpoint', async () => {
-    const fetchStub = vi.fn().mockResolvedValue(reply(200, { status: 'ok' }));
+    const fetchStub = vi.fn<typeof fetch>().mockResolvedValue(reply(200, { status: 'ok' }));
 
     const result = await sendContact(
       { name: ' Ada Lovelace ', email: ' ada@example.com ', message: ' Hello there. ' },
@@ -27,7 +33,8 @@ describe('sendContact', () => {
 
     expect(result).toEqual({ ok: true });
     expect(fetchStub).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchStub.mock.calls[0] as [string, RequestInit];
+    const [url, rawInit] = nth(fetchStub.mock.calls, 0);
+    const init = defined(rawInit, 'request init');
     expect(url).toBe('https://api.test/api/v1/contact');
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
@@ -35,14 +42,14 @@ describe('sendContact', () => {
   });
 
   it('forwards the honeypot field so the server can drop bots that filled it', async () => {
-    const fetchStub = vi.fn().mockResolvedValue(reply(200));
+    const fetchStub = vi.fn<typeof fetch>().mockResolvedValue(reply(200));
     await sendContact({ ...values, website: 'https://spam.example' }, { fetch: fetchStub, apiUrl });
-    const [, init] = fetchStub.mock.calls[0] as [string, RequestInit];
+    const init = defined(nth(fetchStub.mock.calls, 0)[1], 'request init');
     expect(JSON.parse(String(init.body))).toMatchObject({ website: 'https://spam.example' });
   });
 
   it('does not double the slash when the base URL ends with one', async () => {
-    const fetchStub = vi.fn().mockResolvedValue(reply(200));
+    const fetchStub = vi.fn<typeof fetch>().mockResolvedValue(reply(200));
     await sendContact(values, { fetch: fetchStub, apiUrl: 'https://api.test/' });
     expect(fetchStub.mock.calls[0]?.[0]).toBe('https://api.test/api/v1/contact');
   });

@@ -7,15 +7,9 @@ import {
   chapterTitle,
   chapterNumber,
 } from './home';
+import { allStrings } from '~/test/allStrings';
 import { PROJECT_SLUGS } from './pages';
 import { EXPERIENCE } from './people';
-
-const allStrings = (value: unknown): string[] => {
-  if (typeof value === 'string') return [value];
-  if (Array.isArray(value)) return value.flatMap(allStrings);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(allStrings);
-  return [];
-};
 
 describe('chapter index', () => {
   it('numbers thirteen chapters in page order, grouped as the header menu reads', () => {

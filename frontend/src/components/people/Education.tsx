@@ -1,8 +1,9 @@
+import type { ReactElement } from 'react';
 import { Chapter } from '~/components/home/Chapter';
 import { EDUCATION } from '~/content/people';
 import { PhotoCarousel } from './PhotoCarousel';
 
-export function Education() {
+export function Education(): ReactElement {
   return (
     <Chapter
       id={EDUCATION.id}

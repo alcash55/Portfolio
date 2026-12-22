@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Clip, type ClipProps } from './Clip';
 import { CAPTION_ROW, CAPTION_TITLE } from './figureStyles';
 import { WindowFrame } from './WindowFrame';
@@ -11,7 +12,12 @@ interface RevealVideoProps extends Pick<ClipProps, 'src' | 'poster' | 'posterSwa
 }
 
 /** A looping recording in a window frame. Alone on a page it carries its own caption row. */
-export function RevealVideo({ name, caption, framed = false, ...clip }: RevealVideoProps) {
+export function RevealVideo({
+  name,
+  caption,
+  framed = false,
+  ...clip
+}: RevealVideoProps): ReactElement {
   return (
     <figure aria-label={`${name} recording`}>
       <WindowFrame bare={framed}>

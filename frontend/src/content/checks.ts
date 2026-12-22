@@ -29,7 +29,7 @@ export const CHECK_ROWS: readonly CheckRow[] = Object.entries(WRITTEN).map(([nam
 
 /** The rows for the actions the API listed, or the fallback rows when it listed none. */
 export function checkRowsFrom(actions: readonly RepoAction[] | null): readonly CheckRow[] {
-  return buildCheckRows(actions, WRITTEN, CHECK_ROWS);
+  return buildCheckRows(actions, { written: WRITTEN, fallback: CHECK_ROWS });
 }
 
 export const ACTION_COUNT = CHECK_ROWS.length;

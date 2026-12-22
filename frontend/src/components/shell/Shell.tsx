@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Footer } from './Footer';
@@ -15,7 +16,7 @@ function hashTarget(hash: string): HTMLElement | null {
   return focusable.hasAttribute('tabindex') ? focusable : null;
 }
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children }: { children: ReactNode }): ReactElement {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 

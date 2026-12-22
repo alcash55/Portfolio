@@ -1,14 +1,39 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useHydrated } from '~/components/shell/useHydrated';
 
 /** The strip settles after a swipe. The count updates once the scroll stops. */
 const SETTLE_MS = 60;
 
+interface PhotoCarousel {
+  trackRef: RefObject<HTMLDivElement | null>;
+  current: number;
+  interactive: boolean;
+  goTo: (target: number) => void;
+  onScroll: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+}
+
+/** The slide a key moves to, or null for a key the carousel ignores. */
+function keyTarget(key: string, at: { current: number; last: number }): number | null {
+  switch (key) {
+    case 'ArrowRight':
+      return at.current + 1;
+    case 'ArrowLeft':
+      return at.current - 1;
+    case 'Home':
+      return 0;
+    case 'End':
+      return at.last;
+    default:
+      return null;
+  }
+}
+
 /**
  * The carousel's behavior: which slide is current, how buttons and keys move
  * the strip, and how a swipe updates the count. The component draws the result.
  */
-export function usePhotoCarousel(count: number) {
+export function usePhotoCarousel(count: number): PhotoCarousel {
   const trackRef = useRef<HTMLDivElement>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [current, setCurrent] = useState(0);
@@ -45,22 +70,9 @@ export function usePhotoCarousel(count: number) {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    switch (event.key) {
-      case 'ArrowRight':
-        goTo(current + 1);
-        break;
-      case 'ArrowLeft':
-        goTo(current - 1);
-        break;
-      case 'Home':
-        goTo(0);
-        break;
-      case 'End':
-        goTo(last);
-        break;
-      default:
-        return;
-    }
+    const target = keyTarget(event.key, { current, last });
+    if (target === null) return;
+    goTo(target);
     event.preventDefault();
   }
 

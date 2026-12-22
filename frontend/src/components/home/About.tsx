@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { PhotoCarousel } from '~/components/people/PhotoCarousel';
 import { ResumeLink } from '~/components/people/ResumeLink';
 import { ABOUT } from '~/content/home';
@@ -19,8 +20,26 @@ const ABOUT_CHAPTER = `${CHAPTER} min-h-[calc(100svh-var(--hdr))]`;
 const ACTIONS = 'mt-[18px] mb-[6px] flex flex-wrap justify-start gap-x-[12px] gap-y-[10px]';
 const SOCIAL = 'flex flex-wrap gap-x-[20px]';
 
+function SocialLinks(): ReactElement {
+  return (
+    <div className={SOCIAL}>
+      {ABOUT.social.map((s) => (
+        <a
+          key={s.label}
+          className={`${TEXT_LINK} text-ink`}
+          href={s.href}
+          target="_blank"
+          rel="noopener"
+        >
+          {s.label} <span className="sr">(opens in a new tab)</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 /** The first screen. */
-export function About() {
+export function About(): ReactElement {
   return (
     <section
       className={ABOUT_CHAPTER}
@@ -48,19 +67,7 @@ export function About() {
             </a>
             <ResumeLink location="about" className={BUTTON.secondary} />
           </div>
-          <div className={SOCIAL}>
-            {ABOUT.social.map((s) => (
-              <a
-                key={s.label}
-                className={`${TEXT_LINK} text-ink`}
-                href={s.href}
-                target="_blank"
-                rel="noopener"
-              >
-                {s.label} <span className="sr">(opens in a new tab)</span>
-              </a>
-            ))}
-          </div>
+          <SocialLinks />
           <ContributionGraph />
         </div>
         {/* The portrait is the largest thing on the first screen, so its photo loads eagerly. */}

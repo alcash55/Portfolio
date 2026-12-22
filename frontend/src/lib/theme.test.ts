@@ -65,7 +65,10 @@ describe('themeInitScript', () => {
   // The script runs before first paint, so it cannot import anything. These
   // tests execute the exact string that ships in the document head.
   function run(): void {
-    new Function(themeInitScript)();
+    const script = document.createElement('script');
+    script.textContent = themeInitScript;
+    document.head.append(script);
+    script.remove();
   }
 
   it('applies a stored dark choice to the root element', () => {

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ResumeLink } from '~/components/people/ResumeLink';
 import { SectionLinks } from './SectionLinks';
@@ -55,7 +56,7 @@ function ExternalLink({
   );
 }
 
-export function Footer({ isHome = false }: { isHome?: boolean }) {
+export function Footer({ isHome = false }: { isHome?: boolean }): ReactElement {
   const layout: FooterLayout = isHome ? 'home' : 'page';
   const link = LINK[layout];
   return (

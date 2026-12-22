@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   DETAIL_SLUGS,
   DETAILS,
+  HOME_DIAGRAM_KEYS,
   HOME_DIAGRAMS,
   type Diagram,
   type HomeDiagram,
 } from '~/content/projects';
-import { detailDiagramProblems, homeDiagramProblems } from './diagramGeometryKit';
+import { detailDiagramProblems } from './detailDiagramProblems';
+import { homeDiagramProblems } from './homeDiagramProblems';
 
-const HOME_KEYS = Object.keys(HOME_DIAGRAMS) as (keyof typeof HOME_DIAGRAMS)[];
+const HOME_KEYS = HOME_DIAGRAM_KEYS;
 
 describe('every diagram that renders', () => {
   it('covers each detail page and each home chapter diagram', () => {
@@ -48,9 +50,8 @@ describe('the geometry checks catch a broken drawing', () => {
   it('flags a home edge that ends in empty space', () => {
     const [first, ...rest] = solea.edges;
     if (!first) throw new Error('solea has no edges');
-    const points = first.points.map((p, i, all) =>
-      i === all.length - 1 ? ([p[0], p[1] - 12] as const) : p,
-    );
+    const last = first.points.length - 1;
+    const points = first.points.map((p, i) => (i === last ? { x: p.x, y: p.y - 12 } : p));
     const broken: HomeDiagram = { ...solea, edges: [{ points }, ...rest] };
     expect(homeDiagramProblems(broken)).toEqual([
       'solea: edge 0 ends at 100,84, which is on no node',

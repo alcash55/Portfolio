@@ -1,5 +1,6 @@
 // Test stand-ins for browser features jsdom lacks. Each test installs what it needs.
 import { vi } from 'vitest';
+import { fakeRect } from '~/test/dom';
 
 type Callback = (entries: IntersectionObserverEntry[]) => void;
 
@@ -17,6 +18,19 @@ export interface ObserverKit {
   watching(target: Element): number;
   /** The thresholds the live observers watching the element asked for. */
   thresholds(target: Element): number[];
+}
+
+function entryFor(target: Element, isIntersecting: boolean): IntersectionObserverEntry {
+  const rect = fakeRect();
+  return {
+    target,
+    isIntersecting,
+    intersectionRatio: isIntersecting ? 1 : 0,
+    boundingClientRect: rect,
+    intersectionRect: rect,
+    rootBounds: null,
+    time: 0,
+  };
 }
 
 export function stubIntersectionObserver(): ObserverKit {
@@ -49,7 +63,7 @@ export function stubIntersectionObserver(): ObserverKit {
     show(target, isIntersecting = true) {
       for (const w of watchers) {
         if (w.targets.has(target)) {
-          w.callback([{ target, isIntersecting } as IntersectionObserverEntry]);
+          w.callback([entryFor(target, isIntersecting)]);
         }
       }
     },

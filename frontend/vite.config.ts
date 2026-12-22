@@ -4,7 +4,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { assertNoCredentialShapedViteEnv } from './scripts/assert-no-vite-secrets.mjs';
-import { isWorkersPreviewBuild } from './scripts/preview-analytics.mjs';
+import { isWorkersPreviewBuild } from './scripts/isWorkersPreviewBuild.mjs';
 
 export default defineConfig(({ mode, command }) => {
   // Vite inlines every VITE_ value into the public bundle. Fail the build if one
@@ -16,9 +16,9 @@ export default defineConfig(({ mode, command }) => {
 
   const isPreview = command === 'build' && isWorkersPreviewBuild(process.env);
   if (isPreview) {
-    console.info(
-      `Workers Builds Preview of ${process.env.WORKERS_CI_BRANCH ?? 'an unknown branch'}: PostHog token removed, analytics off.`,
-    );
+    console.warn('Workers Builds Preview: PostHog token removed, analytics off.', {
+      branch: process.env.WORKERS_CI_BRANCH ?? 'an unknown branch',
+    });
   }
 
   return {

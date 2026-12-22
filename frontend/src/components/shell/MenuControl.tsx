@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { useRef } from 'react';
 import { SectionLinks } from './SectionLinks';
 import type { NavId } from './nav';
@@ -37,7 +38,7 @@ const CLOSE = [
  * JavaScript off. Once hydrated it becomes a button that opens a native modal
  * dialog, so the browser supplies the focus trap, the inert page and Esc.
  */
-export function MenuControl({ current = null }: { current?: NavId | null }) {
+export function MenuControl({ current = null }: { current?: NavId | null }): ReactElement {
   const hydrated = useHydrated();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);

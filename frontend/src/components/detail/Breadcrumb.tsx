@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BackIcon } from './icons';
 import { PAGE_FRAME } from './pageStyles';
@@ -21,7 +22,7 @@ interface BreadcrumbProps {
 }
 
 /** The sticky bar under the header with a link back to the list the page belongs to. */
-export function Breadcrumb({ hash, backLabel, current }: BreadcrumbProps) {
+export function Breadcrumb({ hash, backLabel, current }: BreadcrumbProps): ReactElement {
   return (
     <nav className={BAR} aria-label="Breadcrumb">
       <div className={ROW}>

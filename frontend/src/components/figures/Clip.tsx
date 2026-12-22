@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { useHydrated } from '~/components/shell/useHydrated';
 import { FOCUS_RING } from './figureStyles';
 import { useClip } from './useClip';
@@ -36,7 +37,7 @@ export function Clip({
   loop = false,
   onEnded,
   playRequest = 0,
-}: ClipProps) {
+}: ClipProps): ReactElement {
   const hydrated = useHydrated();
   const { videoRef, playing, failed, shownPoster, toggle } = useClip({
     src,

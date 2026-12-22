@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChapterNav } from './ChapterNav';
+import { defined, fakeRect, nth } from '~/test/dom';
 
 const VIEWPORT = 800;
 
@@ -10,7 +11,7 @@ function placeChapters(boxes: Record<string, [top: number, bottom: number]>) {
   for (const [id, [top, bottom]] of Object.entries(boxes)) {
     const el = document.getElementById(id);
     if (!el) throw new Error(`no chapter ${id}`);
-    el.getBoundingClientRect = () => ({ top, bottom, height: bottom - top }) as DOMRect;
+    el.getBoundingClientRect = () => fakeRect({ top, bottom, height: bottom - top });
   }
 }
 
@@ -108,13 +109,13 @@ describe('ChapterNav index', () => {
     ]);
     const links = within(nav).getAllByRole('link', { hidden: true });
     expect(links).toHaveLength(13);
-    expect(links[0]).toHaveAttribute('href', '#about');
-    expect(links[0]).toHaveAttribute('aria-current', 'true');
+    expect(nth(links, 0)).toHaveAttribute('href', '#about');
+    expect(nth(links, 0)).toHaveAttribute('aria-current', 'true');
     expect(links[5]).toHaveAttribute('href', '#golem-miners');
     expect(links[5]).not.toHaveAttribute('aria-current');
     await scrollTo({ about: [-900, -100], 'golem-miners': [-100, 900] });
     expect(links[5]).toHaveAttribute('aria-current', 'true');
-    expect(links[0]).not.toHaveAttribute('aria-current');
+    expect(nth(links, 0)).not.toHaveAttribute('aria-current');
   });
 
   it('is a popover dialog named Chapters', () => {
@@ -145,9 +146,9 @@ describe('ChapterNav index', () => {
     const user = userEvent.setup();
     render(<Page />);
     // A closed popover is display:none and cannot take focus, so show it the way :popover-open would.
-    document.getElementById('cidx')!.style.display = 'block';
+    defined(document.getElementById('cidx'), '#cidx').style.display = 'block';
     const links = screen.getAllByRole('link', { hidden: true });
-    links[0]!.focus();
+    nth(links, 0).focus();
     await user.keyboard('{ArrowDown}');
     expect(links[1]).toHaveFocus();
     await user.keyboard('{End}');
@@ -155,8 +156,8 @@ describe('ChapterNav index', () => {
     await user.keyboard('{ArrowDown}');
     expect(links[12]).toHaveFocus();
     await user.keyboard('{Home}');
-    expect(links[0]).toHaveFocus();
+    expect(nth(links, 0)).toHaveFocus();
     await user.keyboard('{ArrowUp}');
-    expect(links[0]).toHaveFocus();
+    expect(nth(links, 0)).toHaveFocus();
   });
 });

@@ -4,7 +4,13 @@ import { RESUME_LINK_NAME, RESUME_TIMEOUT_MS, fetchResume } from './resume';
 const API = 'https://api.example.test';
 const PDF = '%PDF-1.7 fake';
 
-function upstream(status: number, body: string, headers: Record<string, string> = {}) {
+interface Upstream {
+  readonly status: number;
+  readonly body: string;
+  readonly headers?: Record<string, string>;
+}
+
+function upstream({ status, body, headers = {} }: Upstream) {
   return vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status, headers }));
 }
 
@@ -14,10 +20,14 @@ describe('fetchResume', () => {
   });
 
   it('streams the PDF from /api/v1/resume as an inline file with a fixed name', async () => {
-    const fetchImpl = upstream(200, PDF, {
-      'Content-Type': 'application/pdf',
-      'Content-Length': String(PDF.length),
-      'X-Resume-Version': 'v1.2.0',
+    const fetchImpl = upstream({
+      status: 200,
+      body: PDF,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Length': String(PDF.length),
+        'X-Resume-Version': 'v1.2.0',
+      },
     });
     const res = await fetchResume({ fetch: fetchImpl, apiUrl: `${API}/` });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${API}/api/v1/resume`);
@@ -31,10 +41,14 @@ describe('fetchResume', () => {
   });
 
   it('passes on no upstream header it did not choose', async () => {
-    const fetchImpl = upstream(200, PDF, {
-      'Content-Type': 'application/pdf',
-      'X-Resume-Version': 'v1.2.0',
-      'Set-Cookie': 'a=b',
+    const fetchImpl = upstream({
+      status: 200,
+      body: PDF,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'X-Resume-Version': 'v1.2.0',
+        'Set-Cookie': 'a=b',
+      },
     });
     const res = await fetchResume({ fetch: fetchImpl, apiUrl: API });
     expect(res?.headers.get('X-Resume-Version')).toBeNull();
@@ -46,14 +60,22 @@ describe('fetchResume', () => {
     ['a 503, no token on the API', 503],
     ['a 404', 404],
   ])('returns null on %s, so the route renders the explanation page', async (_name, status) => {
-    const fetchImpl = upstream(status, '{"error":"could not load resume"}', {
-      'Content-Type': 'application/json',
+    const fetchImpl = upstream({
+      status: status,
+      body: '{"error":"could not load resume"}',
+      headers: {
+        'Content-Type': 'application/json',
+      },
     });
     await expect(fetchResume({ fetch: fetchImpl, apiUrl: API })).resolves.toBeNull();
   });
 
   it('returns null for a 200 that is not a PDF, such as a host error page', async () => {
-    const fetchImpl = upstream(200, '<html>waking</html>', { 'Content-Type': 'text/html' });
+    const fetchImpl = upstream({
+      status: 200,
+      body: '<html>waking</html>',
+      headers: { 'Content-Type': 'text/html' },
+    });
     await expect(fetchResume({ fetch: fetchImpl, apiUrl: API })).resolves.toBeNull();
   });
 
@@ -76,7 +98,11 @@ describe('fetchResume', () => {
   });
 
   it('makes no request when no API URL is configured', async () => {
-    const fetchImpl = upstream(200, PDF, { 'Content-Type': 'application/pdf' });
+    const fetchImpl = upstream({
+      status: 200,
+      body: PDF,
+      headers: { 'Content-Type': 'application/pdf' },
+    });
     await expect(fetchResume({ fetch: fetchImpl, apiUrl: '' })).resolves.toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
   });

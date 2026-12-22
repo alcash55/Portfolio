@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { analytics, type ResumeLocation } from '~/lib/analytics';
 import { RESUME_LABEL, RESUME_LINK_NAME } from '~/lib/resume';
 
@@ -11,7 +12,7 @@ export function ResumeLink({
 }: {
   location: ResumeLocation;
   className?: string;
-}) {
+}): ReactElement {
   return (
     // A full page request on purpose: /resume is a Worker route that answers with the PDF.
     <a

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { useEffect, useState } from 'react';
 import { apiUrl } from '~/lib/apiUrl';
 import {
@@ -45,15 +46,13 @@ const EMPTY_WEEKS: readonly ContributionWeek[] = Array.from({ length: SHOWN_WEEK
 
 type State = 'loading' | 'failed' | ContributionSummary;
 
-/**
- * Six months of GitHub contributions, one square per day. The server sends a blank grid of the
- * same size and the browser fills it after hydration, so the answer moves nothing on the first
- * screen. An SSR fetch would hold the home page for as long as a cold API takes to wake. While it
- * waits the grid shimmers, and after a few seconds the caption says the API is waking up. When the
- * API has no answer the grid stays, dimmed, with a retry. It never leaves the page, because a
- * graph that vanishes reads as a bug, and a bright blank grid reads as no activity.
- */
-export function ContributionGraph({ load = loadFromApi }: { load?: LoadWeeks }) {
+interface Contributions {
+  readonly state: State;
+  readonly slow: boolean;
+  readonly retry: () => void;
+}
+
+function useContributions(load: LoadWeeks): Contributions {
   const [state, setState] = useState<State>('loading');
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -76,9 +75,57 @@ export function ContributionGraph({ load = loadFromApi }: { load?: LoadWeeks }) 
     setState('loading');
     setAttempt((n) => n + 1);
   };
+  return { state, slow, retry };
+}
 
+function Squares({ weeks }: { weeks: readonly ContributionWeek[] }): ReactElement {
+  const cells = weeks.flatMap((week, w) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const count = week.days[d];
+      // A short week leaves its missing days blank: the year starts or ends mid-week.
+      if (count === undefined) return <span key={`${w}-${d}`} />;
+      return (
+        <span
+          key={`${w}-${d}`}
+          className={`${CELL} ${SHADE[level(count)]}`}
+          data-level={level(count)}
+        />
+      );
+    }),
+  );
+  return <>{cells}</>;
+}
+
+function Caption({ state, slow, retry }: Contributions): ReactElement {
+  if (state === 'loading')
+    return <>{slow ? 'Still loading, the API is waking up' : 'Loading GitHub activity'}</>;
+  if (state === 'failed') {
+    return (
+      <>
+        GitHub activity did not load.
+        <button type="button" className={RETRY} onClick={retry}>
+          Try again
+        </button>
+      </>
+    );
+  }
+  return (
+    <>{`${state.total.toLocaleString('en-US')} contributions on GitHub since ${state.since}`}</>
+  );
+}
+
+/**
+ * Six months of GitHub contributions, one square per day. The server sends a blank grid of the
+ * same size and the browser fills it after hydration, so the answer moves nothing on the first
+ * screen. An SSR fetch would hold the home page for as long as a cold API takes to wake. While it
+ * waits the grid shimmers, and after a few seconds the caption says the API is waking up. When the
+ * API has no answer the grid stays, dimmed, with a retry. It never leaves the page, because a
+ * graph that vanishes reads as a bug, and a bright blank grid reads as no activity.
+ */
+export function ContributionGraph({ load = loadFromApi }: { load?: LoadWeeks }): ReactElement {
+  const contributions = useContributions(load);
+  const { state } = contributions;
   const done = state !== 'loading' && state !== 'failed';
-  const weeks = done ? state.weeks : EMPTY_WEEKS;
   const phase = done ? 'ready' : state;
 
   return (
@@ -90,36 +137,10 @@ export function ContributionGraph({ load = loadFromApi }: { load?: LoadWeeks }) 
         data-testid="contribution-grid"
         data-state={phase}
       >
-        {weeks.flatMap((week, w) =>
-          Array.from({ length: 7 }, (_, d) => {
-            const count = week.days[d];
-            // A short week leaves its missing days blank: the year starts or ends mid-week.
-            if (count === undefined) return <span key={`${w}-${d}`} />;
-            return (
-              <span
-                key={`${w}-${d}`}
-                className={`${CELL} ${SHADE[level(count)]}`}
-                data-level={level(count)}
-              />
-            );
-          }),
-        )}
+        <Squares weeks={done ? state.weeks : EMPTY_WEEKS} />
       </div>
       <p className={CAPTION} aria-live="polite">
-        {done ? (
-          `${state.total.toLocaleString('en-US')} contributions on GitHub since ${state.since}`
-        ) : state === 'failed' ? (
-          <>
-            GitHub activity did not load.
-            <button type="button" className={RETRY} onClick={retry}>
-              Try again
-            </button>
-          </>
-        ) : slow ? (
-          'Still loading, the API is waking up'
-        ) : (
-          'Loading GitHub activity'
-        )}
+        <Caption {...contributions} />
       </p>
     </div>
   );

@@ -3,7 +3,7 @@ import { fetchContributions, level, summarize, type ContributionWeek } from './c
 
 const API = 'https://api.example.test/';
 
-function respond(status: number, body: unknown) {
+function respond<B>(status: number, body: B) {
   return vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status }));
 }
 
@@ -29,12 +29,16 @@ describe('fetchContributions', () => {
   });
 
   it.each([
-    ['a 502', 502, { error: 'could not load contributions' }],
-    ['an empty body', 200, {}],
-    ['no weeks', 200, { weeks: [] }],
-    ['a week with a bad count', 200, { weeks: [{ start: '2026-11-08', days: [1, 'x'] }] }],
-    ['a week without a start', 200, { weeks: [{ days: [1] }] }],
-  ])('gives null for %s', async (_name, status, body) => {
+    { name: 'a 502', status: 502, body: { error: 'could not load contributions' } },
+    { name: 'an empty body', status: 200, body: {} },
+    { name: 'no weeks', status: 200, body: { weeks: [] } },
+    {
+      name: 'a week with a bad count',
+      status: 200,
+      body: { weeks: [{ start: '2026-11-08', days: [1, 'x'] }] },
+    },
+    { name: 'a week without a start', status: 200, body: { weeks: [{ days: [1] }] } },
+  ])('gives null for $name', async ({ status, body }) => {
     await expect(
       fetchContributions({ fetch: respond(status, body), apiUrl: API }),
     ).resolves.toBeNull();

@@ -99,10 +99,11 @@ test.describe('detail pages', () => {
   test('the crumb does not hide the heading a link scrolls to', async ({ page }) => {
     await page.goto('/projects/clipper');
     await page.getByRole('heading', { level: 2, name: 'What I built' }).scrollIntoViewIfNeeded();
-    await page.getByRole('heading', { level: 2, name: 'What I measured' }).evaluate((el) => {
+    const measured = page.getByRole('heading', { level: 2, name: 'What I measured' });
+    await measured.evaluate((el) => {
       el.setAttribute('tabindex', '-1');
-      (el as HTMLElement).focus();
     });
+    await measured.focus();
     const top = await page
       .getByRole('heading', { level: 2, name: 'What I measured' })
       .evaluate((el) => el.getBoundingClientRect().top);

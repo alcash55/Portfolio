@@ -9,7 +9,8 @@ test.describe('client-side navigation', () => {
         .locator('#about')
         .getByRole('link', { name: /^Message Alex/ })
         .evaluate((button) => {
-          const row = getComputedStyle(button.parentElement as Element);
+          if (!button.parentElement) throw new Error('The button has no row around it');
+          const row = getComputedStyle(button.parentElement);
           const style = getComputedStyle(button);
           return { direction: row.flexDirection, gap: row.gap, padding: style.padding };
         });

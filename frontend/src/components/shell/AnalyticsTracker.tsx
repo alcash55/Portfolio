@@ -10,7 +10,7 @@ import { analytics } from '~/lib/analytics';
  * /projects/ncr-voyix-docs link) counts once, at the page the visitor lands on.
  * A hash-only change is a scroll on the same page and is not counted.
  */
-export function AnalyticsTracker() {
+export function AnalyticsTracker(): null {
   const router = useRouter();
   const path = useRouterState({ select: (state) => state.resolvedLocation?.pathname });
 

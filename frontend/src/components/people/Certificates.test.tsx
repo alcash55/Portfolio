@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CERTIFICATES, formatCompleted, formatDuration } from '~/content/people';
 import { Certificates } from './Certificates';
 import { renderInRouter } from './renderInRouter';
+import { nth } from '~/test/dom';
 
 describe('Certificates content', () => {
   it('lists the courses newest first', () => {
@@ -38,8 +39,8 @@ describe('Certificates', () => {
     await renderInRouter(<Certificates />);
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows).toHaveLength(CERTIFICATES.length);
-    expect(rows[0]).toHaveTextContent('Basics of Go');
-    expect(rows[0]).toHaveTextContent('Maximiliano Firtman, 7 hr 57 min, Nov 3, 2026');
+    expect(nth(rows, 0)).toHaveTextContent('Basics of Go');
+    expect(nth(rows, 0)).toHaveTextContent('Maximiliano Firtman, 7 hr 57 min, Nov 3, 2026');
     expect(rows[3]).toHaveTextContent('Vite');
     expect(rows[3]).toHaveTextContent('Steve Kinney, 4 hr 10 min, Oct 3, 2026');
   });

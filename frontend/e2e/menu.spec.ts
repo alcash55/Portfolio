@@ -34,7 +34,8 @@ test('the page behind the open dialog is inert and does not scroll', async ({ pa
   await page.goto('/');
   await page.getByRole('button', { name: 'Menu' }).click();
   const reachable = await page.evaluate(() => {
-    const main = document.querySelector<HTMLElement>('main')!;
+    const main = document.querySelector<HTMLElement>('main');
+    if (!main) throw new Error('The page has no main element');
     main.focus();
     return document.activeElement === main;
   });

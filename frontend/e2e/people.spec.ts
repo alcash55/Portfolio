@@ -2,6 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { fail, fillForm, formReady, ok, send, stubContact } from './contactStub';
 import { expect, test, VIEWPORTS } from './fixtures';
 
+/** Narrows a value Playwright may return as null, failing with a name instead of a TypeError. */
+function present<T>(value: T | null, what: string): T {
+  if (value === null) throw new Error(`Expected ${what} to exist`);
+  return value;
+}
+
 test.describe('server HTML without JavaScript', () => {
   test.use({ javaScriptEnabled: false, viewport: VIEWPORTS.phone });
 
@@ -139,17 +145,20 @@ test.describe('experience and education', () => {
       solea.getByText('Go, TypeScript, React, Tailwind CSS, Snowflake, Grafana'),
     ).toBeVisible();
     // The list stays inside the prose column, clear of the figure.
-    const [prose, items, figure] = await Promise.all([
+    const [proseBox, itemsBox, figureBox] = await Promise.all([
       solea.locator('.prose').boundingBox(),
       list.boundingBox(),
       solea.locator('figure').first().boundingBox(),
     ]);
-    expect(items!.x, 'list starts inside the prose column').toBeGreaterThanOrEqual(prose!.x);
-    expect(items!.x + items!.width, 'list ends inside the prose column').toBeLessThanOrEqual(
-      prose!.x + prose!.width + 1,
+    const prose = present(proseBox, 'the prose column');
+    const items = present(itemsBox, 'the list');
+    const figure = present(figureBox, 'the figure');
+    expect(items.x, 'list starts inside the prose column').toBeGreaterThanOrEqual(prose.x);
+    expect(items.x + items.width, 'list ends inside the prose column').toBeLessThanOrEqual(
+      prose.x + prose.width + 1,
     );
     expect(
-      items!.x + items!.width <= figure!.x || figure!.x + figure!.width <= items!.x,
+      items.x + items.width <= figure.x || figure.x + figure.width <= items.x,
       'list does not overlap the figure',
     ).toBe(true);
 
@@ -202,10 +211,11 @@ test.describe('experience and education', () => {
     await page.getByRole('button', { name: 'Next certificate' }).click();
     await expect(status).toHaveText('1 of 4');
 
-    const href = await page
-      .getByRole('link', { name: /^Vite \(certificate image/ })
-      .getAttribute('href');
-    const res = await page.request.get(href!);
+    const href = present(
+      await page.getByRole('link', { name: /^Vite \(certificate image/ }).getAttribute('href'),
+      'the Vite certificate link href',
+    );
+    const res = await page.request.get(href);
     expect(res.ok(), `${href} must be served`).toBe(true);
     expect(res.headers()['content-type']).toContain('image/webp');
   });

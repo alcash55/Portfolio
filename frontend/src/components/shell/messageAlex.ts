@@ -24,7 +24,7 @@ function isPlainLeftClick(event: MouseEvent): boolean {
  * Name. On a page that has the form, the link scrolls to it. Elsewhere the link
  * navigates, and the shell calls `focusNameOnArrival` once the new page is up.
  */
-export function useMessageLinks() {
+export function useMessageLinks(): void {
   useEffect(() => {
     const timers = new Set<number>();
 

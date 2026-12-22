@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import { PageFrame } from './PageFrame';
 
@@ -13,7 +14,7 @@ interface ContentPageProps {
   back: { label: string; hash: 'projects' | 'experience' };
 }
 
-export function ContentPage({ h1, back }: ContentPageProps) {
+export function ContentPage({ h1, back }: ContentPageProps): ReactElement {
   return (
     <PageFrame>
       <Link to="/" hash={back.hash} className={BACK_LINK}>

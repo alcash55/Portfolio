@@ -29,13 +29,15 @@ function measure(args: { svgSelector: string; room: number; touch: number }): Me
   let nodes = 0;
   let edges = 0;
   type Box = { x: number; y: number; w: number; h: number };
+  type Named = { id: string; box: Box };
   const boxOf = (rect: Element): Box => ({
     x: Number(rect.getAttribute('x')),
     y: Number(rect.getAttribute('y')),
     w: Number(rect.getAttribute('width')),
     h: Number(rect.getAttribute('height')),
   });
-  const onBorder = (x: number, y: number, b: Box): boolean => {
+  const onBorder = (point: { x: number; y: number }, b: Box): boolean => {
+    const { x, y } = point;
     const withinX = x >= b.x - touch && x <= b.x + b.w + touch;
     const withinY = y >= b.y - touch && y <= b.y + b.h + touch;
     const near = (edge: number, v: number) => Math.abs(v - edge) <= touch;
@@ -45,9 +47,78 @@ function measure(args: { svgSelector: string; room: number; touch: number }): Me
     );
   };
 
+  const checkText = (text: SVGTextElement, node: { name: string; item: Named }) => {
+    const { box } = node.item;
+    const t = text.getBBox();
+    const clipped =
+      t.x < box.x + room ||
+      t.x + t.width > box.x + box.w - room ||
+      t.y < box.y ||
+      t.y + t.height > box.y + box.h;
+    if (!clipped) return;
+    problems.push(
+      `${node.name}: "${text.textContent}" is clipped by "${node.item.id}" (text ${Math.round(t.x)} to ${Math.round(t.x + t.width)}, node ${box.x} to ${box.x + box.w})`,
+    );
+  };
+
+  const checkChip = (chip: Element, node: { name: string; item: Named }) => {
+    const chipRect = chip.querySelector(':scope > rect');
+    if (!chipRect) return;
+    const { box } = node.item;
+    const c = boxOf(chipRect);
+    if (c.x < box.x || c.y < box.y || c.x + c.w > box.x + box.w || c.y + c.h > box.y + box.h) {
+      problems.push(`${node.name}: a chip sticks out of "${node.item.id}"`);
+    }
+    const t = chip.querySelector<SVGTextElement>('text');
+    const tb = t?.getBBox();
+    if (t && tb && (tb.x < c.x + room || tb.x + tb.width > c.x + c.w - room)) {
+      problems.push(`${node.name}: chip text "${t.textContent}" is clipped by its chip`);
+    }
+  };
+
+  const checkNode = (g: Element, name: string): Named | null => {
+    nodes += 1;
+    const rect = g.querySelector(':scope > rect');
+    if (!rect) return null;
+    const label = g.querySelector(':scope > text')?.textContent ?? `node ${nodes}`;
+    const item = { id: label, box: boxOf(rect) };
+    const node = { name, item };
+    g.querySelectorAll<SVGTextElement>(':scope > text').forEach((text) => checkText(text, node));
+    g.querySelectorAll(':scope > g').forEach((chip) => checkChip(chip, node));
+    return item;
+  };
+
+  const checkOverlaps = (boxes: Named[], name: string) => {
+    boxes.forEach((a, i) => {
+      boxes.slice(i + 1).forEach((b) => {
+        const apart =
+          a.box.x >= b.box.x + b.box.w ||
+          b.box.x >= a.box.x + a.box.w ||
+          a.box.y >= b.box.y + b.box.h ||
+          b.box.y >= a.box.y + a.box.h;
+        if (!apart) problems.push(`${name}: "${a.id}" overlaps "${b.id}"`);
+      });
+    });
+  };
+
+  // The line of each edge is the first path in its group. A stub that leaves the diagram has no end node.
+  const checkEdge = (g: Element, ctx: { name: string; boxes: Named[] }) => {
+    edges += 1;
+    const d = g.querySelector('path')?.getAttribute('d') ?? '';
+    const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    const start = { x: n.at(0) ?? NaN, y: n.at(1) ?? NaN };
+    const end = { x: n.at(-2) ?? NaN, y: n.at(-1) ?? NaN };
+    if (!ctx.boxes.some((b) => onBorder(start, b.box))) {
+      problems.push(`${ctx.name}: an edge starts at ${start.x},${start.y}, which is on no node`);
+    }
+    const leaves = g.querySelector(':scope > text') !== null;
+    if (!leaves && !ctx.boxes.some((b) => onBorder(end, b.box))) {
+      problems.push(`${ctx.name}: an edge ends at ${end.x},${end.y}, which is on no node`);
+    }
+  };
+
   for (const svg of document.querySelectorAll(svgSelector)) {
     const name = svg.closest('section')?.id || location.pathname;
-    const boxes: { id: string; box: Box }[] = [];
     // The drawing is groups with no names. A node is a group with its own rect, an edge is a group
     // with a path and no rect. Top-level nodes only: a chip is a node inside a node, and is
     // checked on its own.
@@ -56,69 +127,9 @@ function measure(args: { svgSelector: string; room: number; touch: number }): Me
     const edgeGroups = groups.filter(
       (g) => !g.querySelector(':scope > rect') && g.querySelector(':scope > path'),
     );
-    for (const g of nodeGroups) {
-      nodes += 1;
-      const rect = g.querySelector(':scope > rect');
-      if (!rect) continue;
-      const box = boxOf(rect);
-      const label = g.querySelector(':scope > text')?.textContent ?? `node ${nodes}`;
-      boxes.push({ id: label, box });
-      for (const text of g.querySelectorAll(':scope > text')) {
-        const t = (text as SVGTextElement).getBBox();
-        if (
-          t.x < box.x + room ||
-          t.x + t.width > box.x + box.w - room ||
-          t.y < box.y ||
-          t.y + t.height > box.y + box.h
-        ) {
-          problems.push(
-            `${name}: "${text.textContent}" is clipped by "${label}" (text ${Math.round(t.x)} to ${Math.round(t.x + t.width)}, node ${box.x} to ${box.x + box.w})`,
-          );
-        }
-      }
-      for (const chip of g.querySelectorAll(':scope > g')) {
-        const chipRect = chip.querySelector(':scope > rect');
-        if (!chipRect) continue;
-        const c = boxOf(chipRect);
-        if (c.x < box.x || c.y < box.y || c.x + c.w > box.x + box.w || c.y + c.h > box.y + box.h) {
-          problems.push(`${name}: a chip sticks out of "${label}"`);
-        }
-        const t = chip.querySelector('text') as SVGTextElement | null;
-        const tb = t?.getBBox();
-        if (t && tb && (tb.x < c.x + room || tb.x + tb.width > c.x + c.w - room)) {
-          problems.push(`${name}: chip text "${t.textContent}" is clipped by its chip`);
-        }
-      }
-    }
-    boxes.forEach((a, i) => {
-      boxes.slice(i + 1).forEach((b) => {
-        if (
-          a.box.x < b.box.x + b.box.w &&
-          b.box.x < a.box.x + a.box.w &&
-          a.box.y < b.box.y + b.box.h &&
-          b.box.y < a.box.y + a.box.h
-        ) {
-          problems.push(`${name}: "${a.id}" overlaps "${b.id}"`);
-        }
-      });
-    });
-    // The line of each edge is the first path in its group. A stub that leaves the diagram has no end node.
-    for (const g of edgeGroups) {
-      edges += 1;
-      const d = g.querySelector('path')?.getAttribute('d') ?? '';
-      const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-      const sx = n[0] ?? NaN;
-      const sy = n[1] ?? NaN;
-      const ex = n.at(-2) ?? NaN;
-      const ey = n.at(-1) ?? NaN;
-      if (!boxes.some((b) => onBorder(sx, sy, b.box))) {
-        problems.push(`${name}: an edge starts at ${sx},${sy}, which is on no node`);
-      }
-      const leaves = g.querySelector(':scope > text') !== null;
-      if (!leaves && !boxes.some((b) => onBorder(ex, ey, b.box))) {
-        problems.push(`${name}: an edge ends at ${ex},${ey}, which is on no node`);
-      }
-    }
+    const boxes = nodeGroups.flatMap((g) => checkNode(g, name) ?? []);
+    checkOverlaps(boxes, name);
+    edgeGroups.forEach((g) => checkEdge(g, { name, boxes }));
   }
   return { nodes, edges, problems };
 }

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { Diagram as DiagramData } from '~/content/projects';
 import { layoutDiagram, type PlacedEdge, type PlacedNode } from './diagramLayout';
 import { cssVars, useSeenInView } from './hooks';
@@ -44,7 +45,7 @@ interface DiagramProps {
  * finished figure. In the browser the edges fade in once, in order, the first
  * time the figure is mostly in view.
  */
-export function Diagram({ name, diagram, title, titleId }: DiagramProps) {
+export function Diagram({ name, diagram, title, titleId }: DiagramProps): ReactElement {
   const layout = layoutDiagram(diagram);
   const [ref, run] = useSeenInView<HTMLElement>(0.35);
   return (

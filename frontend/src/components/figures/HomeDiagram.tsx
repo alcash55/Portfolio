@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { HomeDiagram as HomeDiagramData } from '~/content/projects';
 import { cssVars, useSeenInView } from './hooks';
 import { layoutHomeDiagram, type HomePlacedEdge, type HomePlacedNode } from './homeDiagramLayout';
@@ -28,7 +29,7 @@ interface HomeDiagramProps {
  * browser the edges draw in order, once, the first time the figure is mostly in
  * view. The server HTML is the finished diagram, and reduced motion keeps it.
  */
-export function HomeDiagram({ diagram }: HomeDiagramProps) {
+export function HomeDiagram({ diagram }: HomeDiagramProps): ReactElement {
   const layout = layoutHomeDiagram(diagram);
   const [ref, run] = useSeenInView<HTMLDivElement>(0.35);
   const titleId = `hd-${diagram.key}-t`;

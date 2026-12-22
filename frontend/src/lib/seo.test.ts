@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { pageHead, personJsonLd, readSiteOrigin } from './seo';
+import { pageHead, personJsonLd, readSiteOrigin, type MetaTag } from './seo';
 
 const page = { title: 'Clipper, work by Alex Cash', description: 'A clip tool.', path: '/x' };
 const ORIGIN = 'https://site.test';
 
-const has = (meta: readonly object[], tag: object) => expect(meta).toContainEqual(tag);
-const keys = (meta: readonly object[]) =>
+const has = (meta: readonly MetaTag[], tag: MetaTag) => expect(meta).toContainEqual(tag);
+const keys = (meta: readonly MetaTag[]) =>
   meta.flatMap((tag) => ('property' in tag ? [String(tag.property)] : []));
 
 describe('readSiteOrigin', () => {

@@ -39,6 +39,6 @@ export function resolveSiteOrigin(configured: string | undefined, requestUrl: st
 
 /** Where an old /work/<slug> link now lives, or undefined for a slug that never existed. */
 export function workRedirectTarget(slug: string): string | undefined {
-  const all: readonly string[] = [...PROJECT_SLUGS, ...EXPERIENCE_SLUGS];
-  return all.includes(slug) ? pageHref(slug as Parameters<typeof pageHref>[0]) : undefined;
+  const known = [...PROJECT_SLUGS, ...EXPERIENCE_SLUGS].find((candidate) => candidate === slug);
+  return known === undefined ? undefined : pageHref(known);
 }

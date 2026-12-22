@@ -5,11 +5,11 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { render } from '@testing-library/react';
+import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
 // Test helper. Home pieces use router links, so they need a router around them.
-export async function renderInRouter(ui: ReactElement) {
+export async function renderInRouter(ui: ReactElement): Promise<RenderResult> {
   const rootRoute = createRootRoute({ component: () => ui });
   const child = (path: string) =>
     createRoute({ getParentRoute: () => rootRoute, path, component: () => null });

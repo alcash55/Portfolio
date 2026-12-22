@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildCheckRows, CI_ACTIONS_TIMEOUT_MS, countWord, fetchCiActions } from './ciActions';
+import { nth } from '~/test/dom';
 
 const CURATED = {
   diff: 'Lists the files changed',
@@ -89,7 +90,7 @@ describe('buildCheckRows', () => {
   const fallback = [{ name: 'diff', does: 'fallback diff' }];
 
   it('uses the fallback list when the API gave nothing', () => {
-    expect(buildCheckRows(null, CURATED, fallback)).toEqual(fallback);
+    expect(buildCheckRows(null, { written: CURATED, fallback })).toEqual(fallback);
   });
 
   it('counts an action that was added, using its own description when none is written', () => {
@@ -98,8 +99,7 @@ describe('buildCheckRows', () => {
         { name: 'diff', description: 'ignored' },
         { name: 'new-thing', description: 'Does the new thing.' },
       ],
-      CURATED,
-      fallback,
+      { written: CURATED, fallback },
     );
     expect(rows).toEqual([
       { name: 'diff', does: 'Lists the files changed' },
@@ -108,7 +108,10 @@ describe('buildCheckRows', () => {
   });
 
   it('drops an action that was removed', () => {
-    const rows = buildCheckRows([{ name: 'ats-check', description: '' }], CURATED, fallback);
+    const rows = buildCheckRows([{ name: 'ats-check', description: '' }], {
+      written: CURATED,
+      fallback,
+    });
     expect(rows.map((r) => r.name)).toEqual(['ats-check']);
   });
 
@@ -120,15 +123,17 @@ describe('buildCheckRows', () => {
         { name: 'alpha', description: 'A.' },
         { name: 'diff', description: '' },
       ],
-      CURATED,
-      fallback,
+      { written: CURATED, fallback },
     );
     expect(rows.map((r) => r.name)).toEqual(['diff', 'ats-check', 'alpha', 'zeta']);
   });
 
   it('never shows a row with no description', () => {
-    const rows = buildCheckRows([{ name: 'mystery', description: '' }], CURATED, fallback);
-    expect(rows[0]?.does).toBe('Runs from my other repos');
+    const rows = buildCheckRows([{ name: 'mystery', description: '' }], {
+      written: CURATED,
+      fallback,
+    });
+    expect(nth(rows, 0).does).toBe('Runs from my other repos');
   });
 });
 

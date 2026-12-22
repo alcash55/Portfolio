@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { NAV_ITEMS, type NavId } from './nav';
@@ -41,7 +42,7 @@ export function SectionLinks({
   variant,
   onNavigate,
   asListItems = false,
-}: SectionLinksProps) {
+}: SectionLinksProps): ReactElement[] {
   return NAV_ITEMS.map(({ id, label }) => {
     const link = (
       <Link

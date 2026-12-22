@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 import {
   CHAPTER,
@@ -58,7 +59,7 @@ export function Chapter({
   className: extra,
   children,
   figure,
-}: ChapterProps) {
+}: ChapterProps): ReactElement {
   const headingId = `c${n}-h`;
   const pairClass = [PAIR, PAIR_COLUMNS[columnsFor(reverse, big)], reverse ? REVERSED : ''].join(
     ' ',

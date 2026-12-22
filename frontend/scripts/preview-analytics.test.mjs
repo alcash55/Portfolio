@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWorkersPreviewBuild } from './preview-analytics.mjs';
+import { isWorkersPreviewBuild } from './isWorkersPreviewBuild.mjs';
 
 describe('isWorkersPreviewBuild', () => {
   it('treats a Workers Builds run on a PR branch as a Preview', () => {

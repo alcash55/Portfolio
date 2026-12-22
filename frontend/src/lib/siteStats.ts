@@ -8,15 +8,17 @@ export interface SiteStats {
 
 const UNKNOWN: SiteStats = { unitTests: null, browserTests: null };
 
-function asCount(value: unknown): number | null {
+function asCount<T>(value: T): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
 /** Turns the generated module's default export into typed counts. Anything odd becomes null. */
-export function parseSiteStats(input: unknown): SiteStats {
+export function parseSiteStats<T>(input: T): SiteStats {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return UNKNOWN;
-  const record = input as Record<string, unknown>;
-  return { unitTests: asCount(record.unitTests), browserTests: asCount(record.browserTests) };
+  return {
+    unitTests: asCount('unitTests' in input ? input.unitTests : undefined),
+    browserTests: asCount('browserTests' in input ? input.browserTests : undefined),
+  };
 }
 
 // scripts/generate-site-stats.mjs writes this file before dev, build and test. A glob
@@ -26,19 +28,19 @@ export function parseSiteStats(input: unknown): SiteStats {
 // Vite rewrites the glob call. Playwright loads some specs under plain Node, where
 // import.meta.glob does not exist and the call throws. Those specs read diagram data,
 // not the stats, so an empty result is right for them.
-function readGenerated(): unknown {
+function readGenerated(): SiteStats {
   try {
     const found = import.meta.glob('../generated/siteStats.ts', {
       eager: true,
       import: 'default',
     });
-    return Object.values(found)[0];
+    return parseSiteStats(Object.values(found).at(0));
   } catch {
-    return undefined;
+    return UNKNOWN;
   }
 }
 
-export const siteStats: SiteStats = parseSiteStats(readGenerated());
+export const siteStats: SiteStats = readGenerated();
 
 const count = new Intl.NumberFormat('en-US');
 
@@ -48,8 +50,8 @@ const count = new Intl.NumberFormat('en-US');
  */
 export function testCountStat({ unitTests, browserTests }: SiteStats): Stat | undefined {
   // A count of zero is treated as unknown, since "0 tests gate every deploy" would be false.
-  const unit = unitTests || null;
-  const browser = browserTests || null;
+  const unit = unitTests === 0 ? null : unitTests;
+  const browser = browserTests === 0 ? null : browserTests;
   if (unit && browser) {
     return {
       figure: count.format(unit + browser),

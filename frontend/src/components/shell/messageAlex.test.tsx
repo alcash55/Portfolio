@@ -2,16 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeMediaQuery } from '~/test/dom';
 import { renderShell } from '~/test/renderShell';
 import { useMessageLinks } from './messageAlex';
 
 function setMotion(allowed: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: query === '(prefers-reduced-motion: no-preference)' ? allowed : false,
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia;
+  window.matchMedia = (query: string) =>
+    fakeMediaQuery(query, query === '(prefers-reduced-motion: no-preference)' ? allowed : false);
 }
 
 function Listener() {
@@ -137,7 +134,9 @@ describe('Message Alex across routes', () => {
 
   it('focuses the Name field on arrival, not the page heading', async () => {
     const user = userEvent.setup();
-    await renderShell('/projects/clipper', { '/projects/$slug': MESSAGE_LINK, '/': HOME });
+    await renderShell('/projects/clipper', {
+      bodies: { '/projects/$slug': MESSAGE_LINK, '/': HOME },
+    });
     await user.click(screen.getByRole('link', { name: 'Message Alex' }));
     await screen.findByRole('heading', { name: 'Home page' });
     await vi.waitFor(() => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus());
@@ -146,8 +145,7 @@ describe('Message Alex across routes', () => {
   it('focuses the heading when the same trip is a plain link', async () => {
     const user = userEvent.setup();
     await renderShell('/projects/clipper', {
-      '/projects/$slug': <Link to="/">Plain home</Link>,
-      '/': HOME,
+      bodies: { '/projects/$slug': <Link to="/">Plain home</Link>, '/': HOME },
     });
     await user.click(screen.getByRole('link', { name: 'Plain home' }));
     await vi.waitFor(() =>
@@ -158,13 +156,15 @@ describe('Message Alex across routes', () => {
   it('does not carry the intent over to a later plain navigation', async () => {
     const user = userEvent.setup();
     await renderShell('/projects/clipper', {
-      '/projects/$slug': (
-        <>
-          {MESSAGE_LINK}
-          <Link to="/">Plain home</Link>
-        </>
-      ),
-      '/': HOME,
+      bodies: {
+        '/projects/$slug': (
+          <>
+            {MESSAGE_LINK}
+            <Link to="/">Plain home</Link>
+          </>
+        ),
+        '/': HOME,
+      },
     });
     // A modified click opens a new tab in a browser and leaves this page where it is.
     await user.keyboard('{Control>}');

@@ -40,7 +40,7 @@ test('focus in the page body still scrolls clear of the sticky header', async ({
     link.href = '#main';
     link.textContent = 'Target';
     link.style.cssText = 'position:absolute;top:1500px;left:0';
-    document.querySelector('main')!.appendChild(link);
+    document.querySelector('main')?.appendChild(link);
     // Put the target just under the header, where the page reserves its scroll-padding.
     window.scrollTo(0, 1500 + 20);
   });

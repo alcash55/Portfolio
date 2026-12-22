@@ -9,6 +9,7 @@ import {
   type ObserverKit,
 } from './figureTestKit';
 import { RevealVideo } from './RevealVideo';
+import { nth } from '~/test/dom';
 
 const props = {
   name: 'Clipper',
@@ -148,7 +149,7 @@ describe('RevealVideo poster swap', () => {
       class {
         onload: (() => void) | null = null;
         constructor() {
-          loaders.push(this as { src: string; onload: (() => void) | null });
+          loaders.push(this);
         }
         src = '';
       },
@@ -158,8 +159,8 @@ describe('RevealVideo poster swap', () => {
     );
     const v = video(container);
     expect(v).toHaveAttribute('poster', props.poster);
-    expect(loaders[0]?.src).toBe('/media/clipper-run-hd.webp');
-    act(() => loaders[0]?.onload?.());
+    expect(nth(loaders, 0).src).toBe('/media/clipper-run-hd.webp');
+    act(() => nth(loaders, 0).onload?.());
     expect(v).toHaveAttribute('poster', '/media/clipper-run-hd.webp');
   });
 });

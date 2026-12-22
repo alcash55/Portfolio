@@ -1,11 +1,17 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+
+interface ChapterIndex {
+  popoverRef: RefObject<HTMLDivElement | null>;
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  onPick: (id: string) => void;
+}
 
 /**
  * Behavior for the chapter index popover: focus on the current row when it opens,
  * arrow-key movement between rows, and focus on the chosen chapter's heading.
  * The browser already handles Esc, light dismiss and focus return.
  */
-export function useChapterIndex() {
+export function useChapterIndex(): ChapterIndex {
   const popoverRef = useRef<HTMLDivElement>(null);
   const focusTimer = useRef<number | undefined>(undefined);
 
@@ -14,7 +20,7 @@ export function useChapterIndex() {
     const popover = popoverRef.current;
     if (!popover) return;
     const onToggle = (event: Event) => {
-      if ((event as ToggleEvent).newState !== 'open') return;
+      if (!('newState' in event) || event.newState !== 'open') return;
       const target =
         popover.querySelector<HTMLElement>('[aria-current]') ?? popover.querySelector('a');
       target?.focus({ preventScroll: true });
@@ -27,7 +33,7 @@ export function useChapterIndex() {
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a'));
-    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    const at = links.findIndex((link) => link === document.activeElement);
     const last = links.length - 1;
     const next =
       event.key === 'ArrowDown'

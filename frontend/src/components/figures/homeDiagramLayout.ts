@@ -90,7 +90,8 @@ function placeNode(node: HomeNode): HomePlacedNode {
       ty: chipY + CHIP_H / 2 + BASELINE_DROP,
     };
   });
-  const [a, b] = chips;
+  const a = chips.at(0);
+  const b = chips.at(1);
   let chipArrow: string | null = null;
   if (a && b) {
     const y = chipY + CHIP_H / 2;
@@ -105,17 +106,17 @@ function placeNode(node: HomeNode): HomePlacedNode {
 
 /** A polyline with each corner rounded by a quarter circle. Two points make a plain line. */
 function roundedPath(points: readonly HomePoint[]): string {
-  const first = points[0];
+  const first = points.at(0);
   if (!first) return '';
-  let d = `M${first[0]} ${first[1]}`;
+  let d = `M${first.x} ${first.y}`;
   if (points.length === 2) {
-    const last = points[1];
-    return last ? `${d}L${last[0]} ${last[1]}` : d;
+    const last = points.at(1);
+    return last ? `${d}L${last.x} ${last.y}` : d;
   }
   let at: HomePoint = first;
   for (let i = 1; i < points.length; i += 1) {
-    const corner = points[i];
-    const next = points[i + 1];
+    const corner = points.at(i);
+    const next = points.at(i + 1);
     if (!corner) break;
     if (!next) {
       d += moveAlong(at, corner);
@@ -123,9 +124,9 @@ function roundedPath(points: readonly HomePoint[]): string {
     }
     const inDir = unit(at, corner);
     const outDir = unit(corner, next);
-    const before: HomePoint = [corner[0] - inDir[0] * CORNER, corner[1] - inDir[1] * CORNER];
-    const after: HomePoint = [corner[0] + outDir[0] * CORNER, corner[1] + outDir[1] * CORNER];
-    d += `${moveAlong(at, before)}Q${corner[0]} ${corner[1]} ${after[0]} ${after[1]}`;
+    const before: HomePoint = { x: corner.x - inDir.x * CORNER, y: corner.y - inDir.y * CORNER };
+    const after: HomePoint = { x: corner.x + outDir.x * CORNER, y: corner.y + outDir.y * CORNER };
+    d += `${moveAlong(at, before)}Q${corner.x} ${corner.y} ${after.x} ${after.y}`;
     at = after;
   }
   return d;
@@ -133,21 +134,21 @@ function roundedPath(points: readonly HomePoint[]): string {
 
 /** A vertical or horizontal move to the point, whichever axis the two share. */
 function moveAlong(from: HomePoint, to: HomePoint): string {
-  return from[0] === to[0] ? `V${to[1]}` : `H${to[0]}`;
+  return from.x === to.x ? `V${to.y}` : `H${to.x}`;
 }
 
 function unit(from: HomePoint, to: HomePoint): HomePoint {
-  return [Math.sign(to[0] - from[0]), Math.sign(to[1] - from[1])];
+  return { x: Math.sign(to.x - from.x), y: Math.sign(to.y - from.y) };
 }
 
 function arrowHead(from: HomePoint, to: HomePoint): string {
-  const [dx, dy] = unit(from, to);
-  const backX = to[0] - dx * HEAD_LEN;
-  const backY = to[1] - dy * HEAD_LEN;
+  const { x: dx, y: dy } = unit(from, to);
+  const backX = to.x - dx * HEAD_LEN;
+  const backY = to.y - dy * HEAD_LEN;
   // The two barbs sit on the axis across the line, so their offsets use |dy| and |dx|.
   const ox = Math.abs(dy) * HEAD_HALF;
   const oy = Math.abs(dx) * HEAD_HALF;
-  return `M${backX - ox} ${backY - oy}L${to[0]} ${to[1]}L${backX + ox} ${backY + oy}`;
+  return `M${backX - ox} ${backY - oy}L${to.x} ${to.y}L${backX + ox} ${backY + oy}`;
 }
 
 export function layoutHomeDiagram(diagram: HomeDiagram): HomeDiagramLayout {
@@ -155,7 +156,7 @@ export function layoutHomeDiagram(diagram: HomeDiagram): HomeDiagramLayout {
   const maxX = Math.max(...nodes.map((n) => n.x + n.w));
   const maxY = Math.max(...nodes.map((n) => n.y + n.h));
   const edges = diagram.edges.map((edge, order): HomePlacedEdge => {
-    const start = edge.points[0];
+    const start = edge.points.at(0);
     const end = edge.points.at(-1);
     const before = edge.points.at(-2);
     if (!start || !end || !before) {

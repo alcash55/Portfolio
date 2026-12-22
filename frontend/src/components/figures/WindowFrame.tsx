@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 
 const WINDOW = 'relative overflow-hidden bg-surface';
@@ -15,7 +16,13 @@ const DOT_COLORS = ['bg-[#ff5f57]', 'bg-[#febc2e]', 'bg-[#28c840]'] as const;
  * A window with three title bar dots around a recording. The dots are decoration.
  * `bare` drops the border, radius and shadow for a window inside a Fig frame, which is the card.
  */
-export function WindowFrame({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+export function WindowFrame({
+  children,
+  bare = false,
+}: {
+  children: ReactNode;
+  bare?: boolean;
+}): ReactElement {
   return (
     <div className={bare ? WINDOW : `${WINDOW} ${CARD}`}>
       <div className={BAR} aria-hidden="true">

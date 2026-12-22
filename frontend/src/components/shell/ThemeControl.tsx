@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { THEME_CHOICES, type ThemeChoice } from '~/lib/theme';
 import { useTheme } from '~/lib/useTheme';
 
@@ -25,8 +26,38 @@ const SINGLE_BUTTON = [
 
 const LABELS: Record<ThemeChoice, string> = { light: 'Light', dark: 'Dark', system: 'System' };
 
+interface CompactToggleProps {
+  readonly next: ThemeChoice;
+  readonly onSelect: (choice: ThemeChoice) => void;
+}
+
+function CompactToggle({ next, onSelect }: CompactToggleProps): ReactElement {
+  return (
+    <button
+      type="button"
+      className={SINGLE_BUTTON}
+      aria-label={`Switch to ${next} theme`}
+      onClick={() => onSelect(next)}
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      >
+        <circle cx="10" cy="10" r="3.6" />
+        <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" />
+      </svg>
+    </button>
+  );
+}
+
 /** The theme choice: a three-way group on wide screens, one sun/moon button on narrow ones. */
-export function ThemeControl() {
+export function ThemeControl(): ReactElement {
   const { choice, resolved, setChoice } = useTheme();
   const nextCompact = resolved === 'dark' ? 'light' : 'dark';
 
@@ -56,26 +87,7 @@ export function ThemeControl() {
           </button>
         ))}
       </fieldset>
-      <button
-        type="button"
-        className={SINGLE_BUTTON}
-        aria-label={`Switch to ${nextCompact} theme`}
-        onClick={() => setChoice(nextCompact)}
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        >
-          <circle cx="10" cy="10" r="3.6" />
-          <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" />
-        </svg>
-      </button>
+      <CompactToggle next={nextCompact} onSelect={setChoice} />
     </>
   );
 }

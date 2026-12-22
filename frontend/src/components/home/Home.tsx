@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ReactNode } from 'react';
 import { PROJECT_CHAPTERS } from '~/content/home';
 import type { ProjectSlug } from '~/content/pages';
@@ -14,7 +15,7 @@ export interface HomeProps {
 }
 
 /** About and the six project chapters, then whatever `after` holds. */
-export function Home({ figures = {}, after = null }: HomeProps) {
+export function Home({ figures = {}, after = null }: HomeProps): ReactElement {
   return (
     <div className="home">
       <HomeEffects />

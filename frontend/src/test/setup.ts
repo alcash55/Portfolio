@@ -7,10 +7,7 @@ import { installMatchMedia, resetSystem } from './system';
 // This stand-in covers the open attribute and the close event. Focus trapping,
 // inert background and Esc are browser behavior, so the Playwright suite owns them.
 function installDialog(): void {
-  const proto = HTMLDialogElement.prototype as HTMLDialogElement & {
-    showModal(): void;
-    close(returnValue?: string): void;
-  };
+  const proto = HTMLDialogElement.prototype;
   proto.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
     const first = this.querySelector<HTMLElement>('button, [href], input, [tabindex]');
