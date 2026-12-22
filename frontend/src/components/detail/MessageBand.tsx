@@ -21,7 +21,7 @@ interface MessageBandProps {
   form?: ReactNode;
 }
 
-/** The closing band on every project and experience page (PD-18 to PD-20). */
+/** The closing band on every project and experience page. */
 export function MessageBand({ form }: MessageBandProps) {
   return (
     <section className={BAND} id="contact" aria-labelledby="h-ct">

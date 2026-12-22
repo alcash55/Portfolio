@@ -1,4 +1,4 @@
-// HD-05 to HD-08 and FT-02: the same four destinations, in journey order.
+// The same four destinations in the header and the footer, in journey order.
 export const NAV_ITEMS = [
   { id: 'projects', label: 'Projects' },
   { id: 'experience', label: 'Experience' },

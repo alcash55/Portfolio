@@ -31,7 +31,6 @@ export default tseslint.config(
     plugins: { 'react-refresh': reactRefresh },
     rules: {
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-      // Router files export Route next to their components by design.
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
@@ -41,6 +40,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
+    // Router files export Route next to their components by design.
     files: ['src/routes/**', 'src/test/**', '**/*.test.{ts,tsx}'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
