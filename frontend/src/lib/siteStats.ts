@@ -1,4 +1,7 @@
 import type { Stat } from '~/content/projects';
+// scripts/generate-site-stats.mjs writes this module before dev, build, test, typecheck
+// and the e2e run. A missing file fails the import, which is the signal to run it.
+import generated from '../generated/siteStats';
 
 /** Test counts the build read from the repo. A null count could not be derived. */
 export interface SiteStats {
@@ -19,26 +22,7 @@ export function parseSiteStats(input: unknown): SiteStats {
   return { unitTests: asCount(record.unitTests), browserTests: asCount(record.browserTests) };
 }
 
-// scripts/generate-site-stats.mjs writes this file before dev, build and test. A glob
-// returns an empty object when it is missing, where a plain import would fail the build,
-// and CI type-checks before it generates anything.
-//
-// Vite rewrites the glob call. Playwright loads some specs under plain Node, where
-// import.meta.glob does not exist and the call throws. Those specs read diagram data,
-// not the stats, so an empty result is right for them.
-function readGenerated(): unknown {
-  try {
-    const found = import.meta.glob('../generated/siteStats.ts', {
-      eager: true,
-      import: 'default',
-    });
-    return Object.values(found)[0];
-  } catch {
-    return undefined;
-  }
-}
-
-export const siteStats: SiteStats = parseSiteStats(readGenerated());
+export const siteStats: SiteStats = parseSiteStats(generated);
 
 const count = new Intl.NumberFormat('en-US');
 

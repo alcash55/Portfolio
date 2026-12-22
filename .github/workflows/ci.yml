@@ -4,27 +4,20 @@ on:
   pull_request:
   workflow_call:
 
-# Reusable workflows do not inherit the caller's permissions automatically —
-# they get whatever the calling job grants, capped by whatever this file asks
-# for. CI only ever needs to read the repo (checkout, install, build, test),
-# so it declares that explicitly rather than relying on inheritance.
+# CI only reads the repo, so it asks for read access and nothing more.
 permissions:
   contents: read
 
-# Without this, three pushes to the same PR queue three full CI runs --
-# lint, typecheck, unit tests, a Go build, and a Playwright install each --
-# even though only the last one's result matters. Grouping per PR (falling
-# back to the ref for non-PR triggers, e.g. deploy.yml's workflow_call on a
-# push to main) and cancelling in-progress runs in that group means a new
-# push supersedes the one before it instead of queuing behind it.
-#
-# cancel-in-progress is switched off for main specifically: deploy.yml
-# already owns serialization for main via its own `pages` concurrency group,
-# and a deploy's CI run must run to completion and gate the deploy rather
-# than being cancelled out from under it by whatever triggered next.
+# A new push to a PR cancels the run for the push before it. Runs on main are
+# never cancelled, so every commit that reaches main gets a complete result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Strict mode fails the run when the site's test counts cannot be read,
+# rather than shipping a page that silently drops them.
+env:
+  SITE_STATS_STRICT: '1'
 
 jobs:
   frontend:
@@ -34,13 +27,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # https://bun.sh/docs/cli/install#ci-cd
+      # Pinned to the version that wrote bun.lock. Older Bun rejects lockfile
+      # format 2, and a frozen install fails if the lockfile and package.json disagree.
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
 
       - name: Install dependencies
         working-directory: frontend
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Lint
         working-directory: frontend
@@ -48,7 +44,7 @@ jobs:
 
       - name: Type check
         working-directory: frontend
-        run: bunx tsc --noEmit
+        run: bun run typecheck
 
       - name: Test
         working-directory: frontend
@@ -65,17 +61,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # https://bun.sh/docs/cli/install#ci-cd
+      # Pinned to the version that wrote bun.lock. Older Bun rejects lockfile
+      # format 2, and a frozen install fails if the lockfile and package.json disagree.
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
 
       - name: Install dependencies
         working-directory: frontend
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Type check
         working-directory: frontend
-        run: bunx tsc --noEmit -p e2e/tsconfig.json
+        run: node scripts/generate-site-stats.mjs && bunx tsc --noEmit -p e2e/tsconfig.json
 
       # Keyed on bun.lock, which pins the resolved @playwright/test version --
       # a Playwright upgrade changes the hash and busts the cache along with it,

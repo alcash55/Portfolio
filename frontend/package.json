@@ -10,9 +10,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
+    "pretypecheck": "node scripts/generate-site-stats.mjs",
     "typecheck": "tsc --noEmit",
     "pretest": "node scripts/generate-site-stats.mjs",
     "test": "vitest run",
+    "pretest:e2e": "node scripts/generate-site-stats.mjs",
     "test:e2e": "playwright test && playwright test -c playwright.analytics.config.ts",
     "format": "prettier --write .",
     "cf-typegen": "wrangler types"
