@@ -106,7 +106,9 @@ test.describe('home, chapter index', () => {
       .click();
     await expect(page.locator('#ctr b')).toHaveText('13');
     await page.locator('#ctr').click();
-    await expect(page.locator('.cidx a[aria-current]')).toHaveAttribute('data-n', '13');
+    await expect(
+      page.getByRole('dialog', { name: 'Chapters' }).locator('a[aria-current]'),
+    ).toHaveAttribute('data-n', '13');
   });
 });
 

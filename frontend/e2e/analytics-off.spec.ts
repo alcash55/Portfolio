@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { watchForSdk } from './sdkSpy';
+import { IDLE_TIMEOUT_PAST_MS, watchForSdk } from './sdkSpy';
 
 // The default build has no PostHog token. The fixtures already fail any request that
 // leaves 127.0.0.1, so these assert the finer points of the disabled path.
@@ -9,9 +9,12 @@ test.describe('analytics without a token', () => {
     const urls: string[] = [];
     page.on('request', (request) => urls.push(request.url()));
 
+    await page.clock.install();
     await page.goto('/');
-    // Longer than the 4 second idle timeout, so the SDK would have loaded by now.
-    await page.waitForTimeout(6000);
+    // Past the 4 second idle timeout in src/lib/analytics.ts, so the SDK would have loaded.
+    await page.clock.runFor(IDLE_TIMEOUT_PAST_MS);
+    // A script the idle callback asked for would be in flight now. Wait for it to land.
+    await page.waitForLoadState('networkidle');
 
     expect(urls.filter((url) => /posthog/i.test(url))).toEqual([]);
     expect(sdkScripts).toEqual([]);

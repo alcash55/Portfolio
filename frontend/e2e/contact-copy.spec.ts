@@ -1,4 +1,4 @@
-import { fail, fillForm, ok, send, stubContact } from './contactStub';
+import { fail, fillForm, heldReply, ok, PAST_SLOW_HINT_MS, send, stubContact } from './contactStub';
 import { expect, test, VIEWPORTS } from './fixtures';
 
 const LINKEDIN = 'https://www.linkedin.com/in/alexander-cash/';
@@ -10,7 +10,7 @@ const FALLBACK = /^Or message me on LinkedIn/;
 test.describe('contact copy, exact', () => {
   test.use({ viewport: VIEWPORTS.phone });
 
-  test('sent body names the address the visitor typed (MA-14)', async ({ page }) => {
+  test('sent body names the address the visitor typed', async ({ page }) => {
     await stubContact(page, ok);
     await page.goto('/');
     await fillForm(page);
@@ -22,7 +22,7 @@ test.describe('contact copy, exact', () => {
     );
   });
 
-  test('too long, client side, is a summary link and a field message (MA-21)', async ({ page }) => {
+  test('too long, client side, is a summary link and a field message', async ({ page }) => {
     const posted = await stubContact(page, ok);
     await page.goto('/');
     await fillForm(page);
@@ -34,7 +34,7 @@ test.describe('contact copy, exact', () => {
     expect(posted).toEqual([]);
   });
 
-  test('too long, from the API, reads the same (MA-21)', async ({ page }) => {
+  test('too long, from the API, reads the same', async ({ page }) => {
     await stubContact(page, fail(413));
     await page.goto('/');
     await fillForm(page);
@@ -49,7 +49,7 @@ test.describe('contact copy, exact', () => {
     ['rate limit', 429],
     ['server error', 502],
   ] as const) {
-    test(`${label} shows the LinkedIn fallback (MA-27)`, async ({ page }) => {
+    test(`${label} shows the LinkedIn fallback`, async ({ page }) => {
       await stubContact(page, fail(status));
       await page.goto('/');
       await fillForm(page);
@@ -62,19 +62,20 @@ test.describe('contact copy, exact', () => {
     });
   }
 
-  test('the slow status carries the fallback too (MA-27)', async ({ page }) => {
-    await stubContact(page, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 4600));
-      await ok(route);
-    });
+  test('the slow status carries the fallback too', async ({ page }) => {
+    const reply = heldReply();
+    await stubContact(page, reply.respond);
+    await page.clock.install();
     await page.goto('/');
     await fillForm(page);
     await send(page).click();
+    await page.clock.runFor(PAST_SLOW_HINT_MS);
     const status = page.getByRole('status', { name: 'Send status' });
     await expect(status.locator('p', { hasText: FALLBACK })).toBeVisible();
+    reply.release();
   });
 
-  test('the home band keeps the form fallback line (MA-28)', async ({ page }) => {
+  test('the home band keeps the form fallback line', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('p', { hasText: FALLBACK })).toBeVisible();
   });

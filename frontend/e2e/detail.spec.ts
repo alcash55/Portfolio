@@ -1,4 +1,4 @@
-import { expect, test, VIEWPORTS } from './fixtures';
+import { expect, nextFrames, test, VIEWPORTS } from './fixtures';
 
 test.describe('detail pages with JavaScript off', () => {
   test.use({ javaScriptEnabled: false, viewport: VIEWPORTS.desktop });
@@ -136,7 +136,8 @@ test.describe('reduced motion', () => {
     await page.goto('/');
     const video = page.locator('#clipper video');
     await video.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
+    // The observer that would start it reports within a frame of the scroll.
+    await nextFrames(page);
     expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
   });
 });
