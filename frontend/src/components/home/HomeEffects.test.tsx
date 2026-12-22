@@ -91,7 +91,8 @@ describe('scroll reveal', () => {
 
 describe('Message Alex', () => {
   it('leaves focus to the shell, so the heading does not take it first', async () => {
-    const user = userEvent.setup();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(
       <>
         <HomeEffects />
@@ -104,8 +105,12 @@ describe('Message Alex', () => {
       </>,
     );
     await user.click(screen.getByRole('link', { name: 'Message Alex' }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Runs any timer the click queued, so a deferred focus would have happened by now.
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
     expect(screen.getByRole('heading', { name: 'Say hi.' })).not.toHaveFocus();
+    vi.useRealTimers();
   });
 });
 
@@ -123,8 +128,8 @@ describe('in-page links', () => {
       </>,
     );
     await user.click(screen.getByRole('link', { name: 'Projects' }));
-    await act(async () => {
-      vi.advanceTimersByTime(50);
+    act(() => {
+      vi.runOnlyPendingTimers();
     });
     expect(screen.getByRole('heading', { name: 'Projects.' })).toHaveFocus();
     vi.useRealTimers();

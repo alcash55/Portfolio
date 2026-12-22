@@ -92,13 +92,8 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if f.treeStatus != 0 && f.treeStatus != http.StatusOK {
-			// A stale token is rejected only when it is sent.
-			if (f.treeStatus == http.StatusUnauthorized || f.treeStatus == http.StatusForbidden) && r.Header.Get("Authorization") == "" {
-				// served below
-			} else {
-				w.WriteHeader(f.treeStatus)
-				return
-			}
+			w.WriteHeader(f.treeStatus)
+			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if f.treeBody != "" {
@@ -396,7 +391,7 @@ func TestGetCIActions_NoTokenSendsNoAuthorizationHeader(t *testing.T) {
 	}
 }
 
-func TestGetCIActions_RejectedToken_RetriesUnauthenticatedAndNeverLogsIt(t *testing.T) {
+func TestGetCIActions_RejectedTokenIsNotRetriedAndIsLogged(t *testing.T) {
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			f := newFakeGitHub(t, map[string]string{"a/action.yml": yamlWith("A.")})
@@ -405,11 +400,14 @@ func TestGetCIActions_RejectedToken_RetriesUnauthenticatedAndNeverLogsIt(t *test
 			logs := captureLog(t)
 
 			rec := getCIActions(t, h)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("status = %d, want 200 after the unauthenticated retry; body: %s", rec.Code, rec.Body.String())
+			if rec.Code != http.StatusBadGateway {
+				t.Fatalf("cold cache, tree %d: status = %d, want 502; body: %s", status, rec.Code, rec.Body.String())
 			}
-			if got := atomic.LoadInt32(&f.treeCalls); got != 2 {
-				t.Errorf("tree calls = %d, want 2 (authenticated, then one unauthenticated retry)", got)
+			if got := atomic.LoadInt32(&f.treeCalls); got != 1 {
+				t.Errorf("tree calls = %d, want 1 (no anonymous retry)", got)
+			}
+			if !strings.Contains(logs.String(), "GitHub rejected the token") {
+				t.Errorf("log does not name the rejected token. Got:\n%s", logs.String())
 			}
 			if strings.Contains(logs.String(), "sekrit-token") || strings.Contains(rec.Body.String(), "sekrit-token") {
 				t.Error("token leaked into the log or the response")
@@ -431,14 +429,16 @@ func TestGetCIActions_Upstream500NotRetried(t *testing.T) {
 }
 
 func TestGetCIActions_HungUpstreamDoesNotHangTheEndpoint(t *testing.T) {
-	const (
-		clientTimeout = 20 * time.Millisecond
-		serverDelay   = 300 * time.Millisecond
-	)
+	const clientTimeout = 20 * time.Millisecond
+	// The handler blocks until the test ends. release is closed before
+	// server.Close runs (defers run last-in first-out), since Close waits
+	// for in-flight handlers.
+	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(serverDelay)
+		<-release
 	}))
 	defer server.Close()
+	defer close(release)
 	h := New(config.Config{}, WithBaseURL(server.URL), WithRawBaseURL(server.URL), WithHTTPClient(&http.Client{Timeout: clientTimeout}))
 	captureLog(t)
 

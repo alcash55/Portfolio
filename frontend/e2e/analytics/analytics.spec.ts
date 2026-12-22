@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import type { Page, Request } from '@playwright/test';
 import { fillForm, ok, send, stubContact } from '../contactStub';
 import { expect, test } from '../fixtures';
-import { watchForSdk } from '../sdkSpy';
+import { IDLE_TIMEOUT_PAST_MS, watchForSdk } from '../sdkSpy';
 
 interface CapturedEvent {
   event: string;
@@ -292,6 +292,21 @@ test.describe('analytics with a token', () => {
       .toEqual(['about']);
   });
 
+  // The opt-out tests below run the clock forward and find no SDK. This shows the same
+  // steps do load it when nothing opts out, so an empty list there means something.
+  test('loads the SDK once a faked clock passes the idle timeout', async ({ page, baseURL }) => {
+    await interceptPostHog(page);
+    const sdkScripts = watchForSdk(page);
+
+    await page.clock.install();
+    await page.goto('/');
+    await page.clock.runFor(IDLE_TIMEOUT_PAST_MS);
+    await page.waitForLoadState('networkidle');
+
+    // Once loaded, the SDK pulls its own extensions from PostHog. Count the site's bundle.
+    expect(sdkScripts.filter((url) => url.startsWith(`${baseURL}/`))).toHaveLength(1);
+  });
+
   test('sends nothing when Do Not Track is on', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'doNotTrack', { value: '1' });
@@ -299,9 +314,12 @@ test.describe('analytics with a token', () => {
     const { events, hosts } = await interceptPostHog(page);
     const sdkScripts = watchForSdk(page);
 
+    await page.clock.install();
     await page.goto('/');
-    // Longer than the 4 second idle timeout, so the SDK would have loaded by now.
-    await page.waitForTimeout(6000);
+    // Past the 4 second idle timeout in src/lib/analytics.ts, so the SDK would have loaded.
+    await page.clock.runFor(IDLE_TIMEOUT_PAST_MS);
+    // A script the idle callback asked for would be in flight now. Wait for it to land.
+    await page.waitForLoadState('networkidle');
 
     expect(events).toEqual([]);
     expect(hosts).toEqual([]);
@@ -316,8 +334,12 @@ test.describe('analytics with a token', () => {
     const { events, hosts } = await interceptPostHog(page);
     const sdkScripts = watchForSdk(page);
 
+    await page.clock.install();
     await page.goto('/');
-    await page.waitForTimeout(6000);
+    // Past the 4 second idle timeout in src/lib/analytics.ts, so the SDK would have loaded.
+    await page.clock.runFor(IDLE_TIMEOUT_PAST_MS);
+    // A script the idle callback asked for would be in flight now. Wait for it to land.
+    await page.waitForLoadState('networkidle');
 
     expect(events).toEqual([]);
     expect(hosts).toEqual([]);

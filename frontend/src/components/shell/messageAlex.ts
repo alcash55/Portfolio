@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
+import { afterScrollEnds } from '~/lib/afterScroll';
 
 const NO_PREFERENCE = '(prefers-reduced-motion: no-preference)';
-// Smooth scrolling has no end event. Focus the field once the scroll has mostly settled.
-const SMOOTH_FOCUS_DELAY_MS = 500;
 const NAME_FIELD = 'form[aria-label="Message Alex"] input[name="name"]';
 
 // Set when a Message Alex click will navigate to another page, and read once the
@@ -26,7 +25,7 @@ function isPlainLeftClick(event: MouseEvent): boolean {
  */
 export function useMessageLinks() {
   useEffect(() => {
-    const timers = new Set<number>();
+    let cancelFocus = () => {};
 
     const onClick = (event: MouseEvent) => {
       // Any click that is not a Message Alex navigation drops a stale intent.
@@ -42,22 +41,21 @@ export function useMessageLinks() {
       }
       event.preventDefault();
       const reduce = !window.matchMedia(NO_PREFERENCE).matches;
+      const focusName = () =>
+        document.querySelector<HTMLElement>(NAME_FIELD)?.focus({ preventScroll: true });
+      cancelFocus();
       section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
-      const id = window.setTimeout(
-        () => {
-          timers.delete(id);
-          document.querySelector<HTMLElement>(NAME_FIELD)?.focus({ preventScroll: true });
-        },
-        reduce ? 0 : SMOOTH_FOCUS_DELAY_MS,
-      );
-      timers.add(id);
+      // An instant jump is done when scrollIntoView returns. A smooth one is done at scrollend,
+      // and focusing before then would stop it short.
+      if (reduce) focusName();
+      else cancelFocus = afterScrollEnds(focusName);
     };
 
     // Capture, so this runs before the router's own link handler.
     document.addEventListener('click', onClick, true);
     return () => {
       document.removeEventListener('click', onClick, true);
-      timers.forEach((id) => window.clearTimeout(id));
+      cancelFocus();
     };
   }, []);
 }

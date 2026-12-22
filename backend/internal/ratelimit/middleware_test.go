@@ -117,7 +117,7 @@ func postFrom(router *gin.Engine, remoteAddr, xff string) *httptest.ResponseReco
 }
 
 // TestMiddleware_RotatingForgedXFF_StillGetsRateLimited is the regression
-// test for the bypass found in review: exhausting the bucket with a FIXED
+// for a real bypass: exhausting the bucket with a FIXED
 // X-Forwarded-For correctly returned 429, but rotating a new forged value
 // per request defeated the limiter completely (0 of 40 requests blocked),
 // because the old code keyed on gin's c.ClientIP(), which - with trusted

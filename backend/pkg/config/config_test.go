@@ -199,9 +199,8 @@ func TestLoad_AllowedOriginsSetButUnusable(t *testing.T) {
 	}
 }
 
-// --- PROJECT_REPOS: mirrors the ALLOWED_ORIGINS tests above, since B1
-// deliberately reuses the same parsing helper (resolveCommaList) and its
-// hard-won "set-but-empty is an error" rule. ---
+// --- PROJECT_REPOS: mirrors the ALLOWED_ORIGINS tests above, since both
+// use resolveCommaList and its "set-but-empty is an error" rule. ---
 
 func TestLoad_ProjectReposUnset(t *testing.T) {
 	baseEnv(t)
@@ -424,9 +423,9 @@ func TestLoad_GolemPinTag(t *testing.T) {
 	}
 }
 
-// The public GitHub reads take GOLEM_GH_TOKEN over GH_TOKEN, so a missing or
-// dead GH_TOKEN in the dashboard cannot break them. The Resume repo must not
-// receive that token, because it cannot read it.
+// The public GitHub reads take GOLEM_GH_TOKEN over GH_TOKEN, so one token
+// covers them when both are set. The Resume repo must not receive that
+// token, because it cannot read it.
 func TestLoad_GolemTokenServesPublicReads(t *testing.T) {
 	tests := []struct {
 		name       string

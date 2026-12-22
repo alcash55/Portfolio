@@ -7,7 +7,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
  */
 export function useChapterIndex() {
   const popoverRef = useRef<HTMLDivElement>(null);
-  const focusTimer = useRef<number | undefined>(undefined);
+  const stopWaiting = useRef<() => void>(() => {});
 
   // Opening puts focus on the current row, so arrow keys start where you are.
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useChapterIndex() {
     return () => popover.removeEventListener('toggle', onToggle);
   }, []);
 
-  useEffect(() => () => window.clearTimeout(focusTimer.current), []);
+  useEffect(() => () => stopWaiting.current(), []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a'));
@@ -44,17 +44,25 @@ export function useChapterIndex() {
     links[next]?.focus({ preventScroll: true });
   }
 
-  // The hash jump moves the page. Focus follows to the heading once the popover has
-  // handed focus back, which Firefox does after a short delay.
+  // The hash jump moves the page. Closing the popover hands focus back to the button that
+  // opened it, and the toggle event comes after that, so focus moves to the heading there.
   function onPick(id: string) {
-    popoverRef.current?.hidePopover();
+    const popover = popoverRef.current;
     const target = document.getElementById(id);
     const heading = target?.matches('h1, h2')
       ? target
       : target?.querySelector<HTMLElement>('h1, h2');
-    window.clearTimeout(focusTimer.current);
-    if (heading)
-      focusTimer.current = window.setTimeout(() => heading.focus({ preventScroll: true }), 120);
+    stopWaiting.current();
+    if (popover && heading) {
+      const onClosed = (event: Event) => {
+        if ((event as ToggleEvent).newState !== 'closed') return;
+        stopWaiting.current();
+        heading.focus({ preventScroll: true });
+      };
+      popover.addEventListener('toggle', onClosed);
+      stopWaiting.current = () => popover.removeEventListener('toggle', onClosed);
+    }
+    popover?.hidePopover();
   }
 
   return { popoverRef, onKeyDown, onPick };

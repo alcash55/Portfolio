@@ -30,15 +30,15 @@ export function useCurrentChapter(): number {
       if (!frame) frame = window.requestAnimationFrame(read);
     };
     schedule();
-    // A jump to a hash scrolls after the route renders, so look again once it has settled.
-    const settle = window.setTimeout(read, 250);
     window.addEventListener('scroll', schedule, { passive: true });
+    // A jump to a hash scrolls after the route renders. scrollend reads the final position.
+    window.addEventListener('scrollend', schedule);
     window.addEventListener('resize', schedule);
     window.addEventListener('hashchange', schedule);
     return () => {
-      window.clearTimeout(settle);
       window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', schedule);
+      window.removeEventListener('scrollend', schedule);
       window.removeEventListener('resize', schedule);
       window.removeEventListener('hashchange', schedule);
     };

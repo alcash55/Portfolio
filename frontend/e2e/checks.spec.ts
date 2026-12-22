@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test, VIEWPORTS } from './fixtures';
+import { expect, nextFrames, test, VIEWPORTS } from './fixtures';
 
 const CORS = { 'access-control-allow-origin': '*' };
 
@@ -59,14 +59,17 @@ test.describe('checks figure and the CI actions API', () => {
     ).toBeAttached();
   });
 
-  test('keeps the fallback list when the figure is on screen as the answer arrives', async ({
+  test('holds the answer while the figure is on screen, and applies it once the figure is below', async ({
     page,
   }) => {
     const asked = await stubCiActions(page, 200, { actions: ELEVEN, treeSha: 'a', stale: false });
     await page.goto('/#ac-composite-actions');
     await expect.poll(asked).toBe(1);
-    // Give the answer time to land, then check nothing moved under the reader.
-    await page.waitForTimeout(300);
+    await nextFrames(page);
     await expect(panel(page).getByText('10 of 10 passed')).toBeVisible();
+
+    // Back at the top the figure is wholly below the screen, so the held answer goes in.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(panel(page).getByText('11 of 11 passed')).toBeAttached();
   });
 });

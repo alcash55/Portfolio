@@ -36,6 +36,25 @@ export const ok = (route: Route) =>
 export const fail = (status: number) => (route: Route) =>
   route.fulfill({ status, headers: CORS, json: { error: 'x' } });
 
+/**
+ * A reply that waits until the test releases it. With `page.clock` installed, the test
+ * moves the page's clock past the slow hint instead of sleeping through it.
+ */
+export function heldReply() {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const respond = async (route: Route) => {
+    await released;
+    await ok(route);
+  };
+  return { respond, release: () => release() };
+}
+
+/** Past the form's 4 second slow hint, which src/components/contact/useContactForm.ts sets. */
+export const PAST_SLOW_HINT_MS = 4_100;
+
 export const send = (page: Page) =>
   page.getByRole('button', { name: /^(Send message|Try again)$/ });
 

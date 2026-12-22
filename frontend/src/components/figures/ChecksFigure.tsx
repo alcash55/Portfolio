@@ -51,19 +51,33 @@ const loadFromApi: LoadActions = () =>
  * fetch would hold the first byte of the home page for as long as a cold API takes to wake,
  * about 30 seconds on Render's free tier, to update one figure below the fold. The answer
  * only replaces the rows while the figure is wholly below the screen, where a change in its
- * height moves nothing the reader can see. Otherwise the fallback stays for this visit.
+ * height moves nothing the reader can see. An answer that lands while the figure is on screen
+ * or above it waits, and goes in the next time a scroll leaves the figure wholly below.
  */
 function useCheckRows(ref: RefObject<Element | null>, load: LoadActions): readonly CheckRow[] {
   const [rows, setRows] = useState(CHECK_ROWS);
   useEffect(() => {
     let live = true;
+    let stopWaiting = () => {};
     void load().then((actions) => {
-      const el = ref.current;
-      if (!live || !actions || !el) return;
-      if (el.getBoundingClientRect().top >= window.innerHeight) setRows(checkRowsFrom(actions));
+      if (!live || !actions) return;
+      const next = checkRowsFrom(actions);
+      const applyIfBelow = () => {
+        const el = ref.current;
+        if (!el || el.getBoundingClientRect().top < window.innerHeight) return false;
+        setRows(next);
+        return true;
+      };
+      if (applyIfBelow()) return;
+      const onScroll = () => {
+        if (applyIfBelow()) stopWaiting();
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      stopWaiting = () => window.removeEventListener('scroll', onScroll);
     });
     return () => {
       live = false;
+      stopWaiting();
     };
   }, [ref, load]);
   return rows;

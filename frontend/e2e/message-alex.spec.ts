@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test, VIEWPORTS } from './fixtures';
+import { expect, nextFrames, test, VIEWPORTS } from './fixtures';
 
 const MESSAGE = 'Message Alex (goes to the contact form)';
 
@@ -59,8 +59,8 @@ test.describe('Message Alex focuses the Name field', () => {
     await page.getByRole('contentinfo').getByRole('link', { name: MESSAGE }).click();
     await expect(page).toHaveURL(/\/#contact$/);
     await expect(nameField(page)).toBeFocused();
-    // The shell moves focus to the page heading after a route change. Wait past it.
-    await page.waitForTimeout(600);
+    // The shell moves focus to the page heading after a route change. Let that effect run.
+    await nextFrames(page);
     await expect(nameField(page)).toBeFocused();
   });
 });

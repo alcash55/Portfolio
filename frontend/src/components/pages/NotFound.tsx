@@ -8,7 +8,7 @@ import { NOT_FOUND } from '~/content/pages';
 // themselves when they do not.
 const BUTTON_ROW = 'flex flex-wrap items-stretch gap-[12px] min-[768px]:items-center';
 
-/** NF-01 to NF-04: an address that matches no route. */
+/** An address that matches no route. */
 export function NotFoundRoute() {
   return (
     <NotFoundFrame h1={NOT_FOUND.route.h1}>
@@ -25,7 +25,7 @@ export function NotFoundRoute() {
   );
 }
 
-/** NF-05 to NF-07: a slug under /projects or /experience that has no page. */
+/** A slug under /projects or /experience that has no page. */
 export function NotFoundSlug() {
   return (
     <NotFoundFrame

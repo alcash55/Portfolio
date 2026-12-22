@@ -24,11 +24,11 @@ The parts worth looking at:
 
 Being upfront about the things a scan will find, so nobody spends time on them:
 
-- **The original Discord webhook URL is public.** It was inlined into a deployed client bundle by a
-  `VITE_`-prefixed env var before the Go backend existed, so anyone who saved that JavaScript still
-  has it. It points at a throwaway test channel, so it has not been rotated. The blast radius is
-  junk messages in a channel nobody reads. The per-IP rate limiter is what stops it being used to
-  flood that channel.
+- **The original Discord webhook URL is public until it is rotated.** It was inlined into a
+  deployed client bundle by a `VITE_`-prefixed env var before the Go backend existed, so anyone who
+  saved that JavaScript still has it. Whoever holds it can post to Discord directly, which never
+  touches this API, so the per-IP rate limiter does nothing for it. Only deleting that webhook in
+  Discord closes it. The rate limiter bounds `POST /api/v1/contact` alone.
 - **The rate limiter keys on the rightmost `X-Forwarded-For` entry.** That defeats a client forging
   the header, because the hosting proxy appends the real peer after anything the client sends. It
   does **not** defend against an attacker with many genuine source addresses. That needs a

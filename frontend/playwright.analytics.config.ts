@@ -13,7 +13,10 @@ export default defineConfig({
     ? [['github'], ['html', { open: 'never', outputFolder: './e2e/playwright-report-analytics' }]]
     : 'list',
   forbidOnly: !!process.env.CI,
+  // A retry keeps a trace of the first failure. A test that only passes on retry
+  // still fails the run, so flakiness gets fixed instead of absorbed.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: 'retain-on-failure',

@@ -13,7 +13,7 @@ export interface ContentPage extends PageCopy {
 
 export const SITE_NAME = 'Alex Cash';
 
-// HO-01, and the home row of the meta table.
+// The home page title and description.
 export const HOME: PageCopy = {
   h1: 'Alex Cash builds the Go API and the page that reads it.',
   title: 'Alex Cash, software engineer',
@@ -66,7 +66,7 @@ const PROJECTS = [
   },
 ] as const satisfies readonly ContentPage[];
 
-// NV-01 and SH-01 are the h1s. The meta table titles differ from them on purpose.
+// The h1s differ from the page titles on purpose.
 const EXPERIENCE = [
   {
     slug: 'ncr-voyix-docs',
@@ -104,7 +104,7 @@ export function pageHref(slug: ProjectSlug | ExperienceSlug): string {
   return `${isExperience ? '/experience' : '/projects'}/${slug}`;
 }
 
-// NF-01 to NF-07, ST-20 and the 404 row of the meta table.
+// The not-found pages.
 export const NOT_FOUND = {
   title: 'Page not found, Alex Cash',
   description: 'That page does not exist.',

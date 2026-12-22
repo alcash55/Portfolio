@@ -1,5 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
-import { fail, fillForm, formReady, ok, send, stubContact } from './contactStub';
+import {
+  fail,
+  fillForm,
+  formReady,
+  heldReply,
+  ok,
+  PAST_SLOW_HINT_MS,
+  send,
+  stubContact,
+} from './contactStub';
 import { expect, test, VIEWPORTS } from './fixtures';
 
 test.describe('server HTML without JavaScript', () => {
@@ -103,10 +112,9 @@ test.describe('contact form', () => {
   });
 
   test('a slow reply shows the waking hint, then still lands', async ({ page }) => {
-    await stubContact(page, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 4600));
-      await ok(route);
-    });
+    const reply = heldReply();
+    await stubContact(page, reply.respond);
+    await page.clock.install();
     await page.goto('/');
     await fillForm(page);
     await send(page).click();
@@ -115,7 +123,9 @@ test.describe('contact form', () => {
       'aria-disabled',
       'true',
     );
+    await page.clock.runFor(PAST_SLOW_HINT_MS);
     await expect(page.getByText('Waking the server. This can take up to a minute.')).toBeVisible();
+    reply.release();
     await expect(page.getByRole('heading', { name: 'Message sent.' })).toBeVisible();
   });
 });

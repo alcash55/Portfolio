@@ -26,7 +26,12 @@ async function scrollTo(boxes: Record<string, [number, number]>) {
 beforeEach(() => {
   vi.stubGlobal('innerHeight', VIEWPORT);
   // jsdom has no popover API. The browser suite covers the real top-layer behavior.
-  HTMLElement.prototype.hidePopover = vi.fn();
+  // Like the browser, closing queues a toggle event that arrives after focus has returned.
+  HTMLElement.prototype.hidePopover = vi.fn(function (this: HTMLElement) {
+    setTimeout(() =>
+      this.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' })),
+    );
+  });
 });
 
 afterEach(() => {
@@ -128,17 +133,12 @@ describe('ChapterNav index', () => {
   });
 
   it('closes after a pick and moves focus to that chapter heading', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup();
     render(<Page />);
     const link = screen.getByRole('link', { name: /Golem Miners/, hidden: true });
     await user.click(link);
     expect(HTMLElement.prototype.hidePopover).toHaveBeenCalled();
-    await act(async () => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(screen.getByRole('heading', { name: 'Golem' })).toHaveFocus();
-    vi.useRealTimers();
+    await vi.waitFor(() => expect(screen.getByRole('heading', { name: 'Golem' })).toHaveFocus());
   });
 
   it('moves between rows with the arrow keys, Home and End', async () => {

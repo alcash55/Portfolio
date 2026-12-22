@@ -106,12 +106,16 @@ func (h *Handler) SendMessage(c *gin.Context) {
 
 	resp, err := h.client.Post(h.cfg.WebhookURL, "application/json", bytes.NewReader(payload))
 	if err != nil {
+		// The *url.Error from Post carries the webhook URL, which is the
+		// credential, so only the fact of the failure is logged.
+		log.Print("contact: webhook request failed before a response")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "could not reach webhook"})
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		log.Printf("contact: webhook returned status %d", resp.StatusCode)
 		c.JSON(http.StatusBadGateway, gin.H{"error": "webhook rejected the message"})
 		return
 	}

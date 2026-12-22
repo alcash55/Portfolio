@@ -1,6 +1,5 @@
-// Strings for the Experience, Education and Contact sections. Ids like EX-24
-// and MA-01 tag where each string came from. Where the written copy and the
-// approved design disagreed, the design won.
+// Strings for the Experience, Education and Contact sections. Where the written
+// copy and the approved design disagreed, the design won.
 
 export interface FigSpec {
   readonly n: number;
@@ -36,7 +35,7 @@ export type ExperienceSpec = ExperienceBase &
   (
     | {
         readonly writeUp: ExperienceWriteUp;
-        /** EX-23g. Shown beside the write-up link when the code belongs to a past employer. */
+        /** Shown beside the write-up link when the code belongs to a past employer. */
         readonly note?: string;
       }
     | {
@@ -46,7 +45,6 @@ export type ExperienceSpec = ExperienceBase &
       }
   );
 
-// EX-02 to EX-23g.
 export const EXPERIENCE: readonly ExperienceSpec[] = [
   {
     id: 'experience',
@@ -119,7 +117,7 @@ export interface Photo {
   readonly caption: string;
 }
 
-// EX-24 and EX-25, with the photo carousel.
+// Education, with the photo carousel.
 export const EDUCATION = {
   id: 'education',
   n: 11,

@@ -9,7 +9,7 @@ const BACK_LINK = [
 
 interface ContentPageProps {
   h1: string;
-  /** PD-01: "All projects" on a project page, "All experience" on an experience page. */
+  /** "All projects" on a project page, "All experience" on an experience page. */
   back: { label: string; hash: 'projects' | 'experience' };
 }
 

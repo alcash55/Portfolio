@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { expect, test, VIEWPORTS } from './fixtures';
+import { expect, scrollSettled, test, VIEWPORTS } from './fixtures';
 import { CHAPTER_COUNT } from '../src/content/home';
 
 test.describe('home, assembled', () => {
@@ -177,10 +177,11 @@ test.describe('home paging, desktop', () => {
 
     await page.keyboard.press('PageUp');
     await expect.poll(reading, { message: 'PageUp back' }).toBe(8);
-    await page.mouse.move(683, 400);
+    const viewport = page.viewportSize();
+    await page.mouse.move((viewport?.width ?? 0) / 2, (viewport?.height ?? 0) / 2);
     for (let burst = 0; burst < 2; burst += 1) {
       for (let i = 0; i < 5; i += 1) await page.mouse.wheel(0, 100);
-      await page.waitForTimeout(600);
+      await scrollSettled(page);
       expect(await reading(), `after wheel burst ${burst + 1}`).toBeLessThanOrEqual(9);
     }
     await expect.poll(reading, { message: 'two bursts reach chapter 9' }).toBe(9);

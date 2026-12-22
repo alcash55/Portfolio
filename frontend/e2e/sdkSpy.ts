@@ -17,3 +17,6 @@ export function watchForSdk(page: Page): string[] {
   });
   return hits;
 }
+
+/** Past the 4 second requestIdleCallback timeout that src/lib/analytics.ts loads the SDK behind. */
+export const IDLE_TIMEOUT_PAST_MS = 6_000;

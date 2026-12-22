@@ -181,9 +181,10 @@ describe('project and experience data', () => {
   });
 
   it('ends the Portfolio Website stats with the unit test count from the build', () => {
-    if (siteStats.unitTests === null) return;
+    // pretest generated the counts, so a null here means the generator broke.
+    expect(siteStats.unitTests, 'src/generated/siteStats.ts has no unit count').not.toBeNull();
     const last = DETAILS['portfolio-website'].stats?.at(-1);
-    expect(last?.label).toContain(`${siteStats.unitTests.toLocaleString('en-US')} unit`);
+    expect(last?.label).toContain(`${(siteStats.unitTests ?? 0).toLocaleString('en-US')} unit`);
     expect(last?.label).toMatch(/gate every deploy/);
   });
 
