@@ -201,8 +201,7 @@ func equalStrings(a, b []string) bool {
 
 // TestGetProjects_NullFieldsBecomeContractDefaults proves GitHub's null
 // description/homepage/language become "" and a null topics array becomes
-// [], never null - the interface contract is explicit that the frontend
-// must never see null for these fields.
+// [], never null, because the frontend reads them without null checks.
 func TestGetProjects_NullFieldsBecomeContractDefaults(t *testing.T) {
 	server, _ := newFakeGitHub(t, map[string]repoFixture{
 		"Little-Town": {body: githubRepo{
@@ -513,10 +512,9 @@ func TestGetProjects_ColdCacheUpstream401(t *testing.T) {
 	}
 }
 
-// TestGetProjects_OneRepo404_SkipsThatRepo pins the decision (left to
-// backend by the brief) for a single bad repo in the allow-list: skip it and
-// serve everything that did load, in allow-list order, rather than failing
-// the whole response. Partial data beats none, matching the stale-on-failure
+// TestGetProjects_OneRepo404_SkipsThatRepo pins the behavior for a single bad
+// repo in the allow-list: skip it and serve everything that did load, in
+// allow-list order, rather than failing the whole response. Partial data beats none, matching the stale-on-failure
 // philosophy elsewhere in this handler.
 func TestGetProjects_OneRepo404_SkipsThatRepo(t *testing.T) {
 	server, _ := newFakeGitHub(t, map[string]repoFixture{
@@ -606,19 +604,18 @@ func TestGetProjects_AuthorizationHeader(t *testing.T) {
 
 // TestGetProjects_HungUpstreamDoesNotHangTheEndpoint proves a hung repo
 // request eventually resolves with a 502 rather than blocking the response
-// indefinitely, thanks to the client's timeout. The fake server's delay is
-// finite (just much longer than the client timeout) rather than an
-// unclosed channel, so httptest.Server.Close - which blocks until in-flight
-// handlers return - doesn't itself hang the test during cleanup.
+// indefinitely, thanks to the client's timeout.
 func TestGetProjects_HungUpstreamDoesNotHangTheEndpoint(t *testing.T) {
-	const (
-		clientTimeout = 20 * time.Millisecond
-		serverDelay   = 300 * time.Millisecond // far longer than clientTimeout, finite so Close() can return
-	)
+	const clientTimeout = 20 * time.Millisecond
+	// The handler blocks until the test ends. release is closed before
+	// server.Close runs (defers run last-in first-out), since Close waits
+	// for in-flight handlers.
+	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(serverDelay)
+		<-release
 	}))
 	defer server.Close()
+	defer close(release)
 
 	cfg := config.Config{ProjectRepos: []string{"Little-Town"}}
 	h := New(cfg, WithBaseURL(server.URL), WithHTTPClient(&http.Client{Timeout: clientTimeout}))
@@ -637,120 +634,86 @@ func TestGetProjects_HungUpstreamDoesNotHangTheEndpoint(t *testing.T) {
 	}
 }
 
-// TestGetProjects_ConcurrentFetchesAreFaster proves the four-repo fetch
-// happens concurrently, not sequentially: with each repo taking artificialDelay
-// to respond, four sequential round-trips would take >= 4x artificialDelay,
-// but concurrent ones complete in about 1x.
-func TestGetProjects_ConcurrentFetchesAreFaster(t *testing.T) {
-	const artificialDelay = 100 * time.Millisecond
+// TestGetProjects_FetchesReposConcurrently proves the repo fetches overlap.
+// The fake server holds every request until all of them have arrived, so a
+// sequential fetch never gets past the first repo and the test fails on
+// the arrival deadline instead of on a wall-clock budget.
+func TestGetProjects_FetchesReposConcurrently(t *testing.T) {
 	repos := []string{"Repo-A", "Repo-B", "Repo-C", "Repo-D"}
+	var arrived atomic.Int32
+	allArrived := make(chan struct{})
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(artificialDelay)
+		if arrived.Add(1) == int32(len(repos)) {
+			close(allArrived)
+		}
+		select {
+		case <-allArrived:
+		case <-time.After(5 * time.Second):
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		name := path.Base(r.URL.Path)
 		json.NewEncoder(w).Encode(githubRepo{Name: name, HTMLURL: "https://github.com/alcash55/" + name})
 	}))
 	defer server.Close()
 
-	cfg := config.Config{ProjectRepos: repos}
-	h := New(cfg, WithBaseURL(server.URL))
-	router := newTestRouter(h)
-
-	start := time.Now()
-	rec := getProjects(t, router)
-	elapsed := time.Since(start)
+	h := New(config.Config{ProjectRepos: repos}, WithBaseURL(server.URL), WithHTTPClient(&http.Client{Timeout: 10 * time.Second}))
+	rec := getProjects(t, newTestRouter(h))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	// Sequential would be ~4*artificialDelay (400ms); concurrent should stay
-	// well under that. Generous budget to avoid flaking on a loaded CI box.
-	if budget := artificialDelay * 3; elapsed > budget {
-		t.Errorf("fetching %d repos took %v, want under %v (repos should be fetched concurrently, not sequentially)", len(repos), elapsed, budget)
+	if got := len(decodeResponse(t, rec).Projects); got != len(repos) {
+		t.Errorf("got %d projects, want %d: only %d of %d requests were in flight together, so the fetches ran sequentially", got, len(repos), arrived.Load(), len(repos))
 	}
 }
 
-// --- unauthenticated retry on a rejected token ---
+// --- a rejected token ---
 //
-// A stale or rotated GH_TOKEN must not be worse than no token at all: an
-// authenticated request GitHub rejects with 401/403 gets retried exactly
-// once, unauthenticated, since an anonymous request is strictly more likely
-// to succeed than repeating a rejected one.
+// A 401 or 403 means GH_TOKEN is dead. The handler does not retry without
+// it, because an anonymous fallback hides the dead token until the 60/hr
+// anonymous limit runs out. The log names the cause and the cache serves
+// the last good list.
 
-// TestGetProjects_Upstream401WithToken_RetriesUnauthenticated proves the
-// core behavior: a token that gets 401'd is retried once without
-// Authorization, and a request that would otherwise succeed unauthenticated
-// does succeed.
-func TestGetProjects_Upstream401WithToken_RetriesUnauthenticated(t *testing.T) {
-	var calls int32
-	var sawAuthedAttempt, sawUnauthedAttempt bool
+func TestGetProjects_RejectedTokenIsNotRetriedAndIsLogged(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			logs := captureLog(t)
+			var calls, unauthed atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.Header.Get("Authorization") == "" {
+					unauthed.Add(1)
+				}
+				w.WriteHeader(status)
+			}))
+			defer server.Close()
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&calls, 1)
-		if _, hasAuth := r.Header["Authorization"]; hasAuth {
-			sawAuthedAttempt = true
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		sawUnauthedAttempt = true
-		json.NewEncoder(w).Encode(githubRepo{Name: "Little-Town", HTMLURL: "https://github.com/alcash55/Little-Town"})
-	}))
-	defer server.Close()
+			cfg := config.Config{ProjectRepos: []string{"Little-Town"}, GHToken: "stale-token"}
+			rec := getProjects(t, newTestRouter(New(cfg, WithBaseURL(server.URL))))
 
-	cfg := config.Config{ProjectRepos: []string{"Little-Town"}, GHToken: "stale-token"}
-	h := New(cfg, WithBaseURL(server.URL))
-	router := newTestRouter(h)
-
-	rec := getProjects(t, router)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("401 on authenticated attempt, retry unauthenticated: status = %d, want %d; body: %s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-	resp := decodeResponse(t, rec)
-	if resp.Stale {
-		t.Errorf("status = 200 via retry: stale = true, want false (this is a fresh successful fetch)")
-	}
-	if len(resp.Projects) != 1 || resp.Projects[0].Name != "Little-Town" {
-		t.Errorf("projects = %+v, want the successfully-retried Little-Town", resp.Projects)
-	}
-	if !sawAuthedAttempt {
-		t.Error("fake server never saw an authenticated attempt - test setup is wrong")
-	}
-	if !sawUnauthedAttempt {
-		t.Error("fake server never saw an unauthenticated retry - the 401 fallback did not fire")
-	}
-	if got := atomic.LoadInt32(&calls); got != 2 {
-		t.Errorf("upstream calls for one repo that 401s then succeeds: got %d, want exactly 2 (one authenticated attempt, one unauthenticated retry - no loop)", got)
+			if rec.Code != http.StatusBadGateway {
+				t.Fatalf("cold cache, upstream %d: status = %d, want %d; body: %s", status, rec.Code, http.StatusBadGateway, rec.Body.String())
+			}
+			if got := calls.Load(); got != 1 {
+				t.Errorf("upstream calls for a %d: got %d, want 1 (no retry)", status, got)
+			}
+			if got := unauthed.Load(); got != 0 {
+				t.Errorf("unauthenticated requests: got %d, want 0 (no anonymous fallback)", got)
+			}
+			if !strings.Contains(logs.String(), "GitHub rejected the token") {
+				t.Errorf("log does not name the rejected token. Got:\n%s", logs.String())
+			}
+			if strings.Contains(logs.String(), "stale-token") || strings.Contains(rec.Body.String(), "stale-token") {
+				t.Error("token leaked into the log or the response")
+			}
+		})
 	}
 }
 
-// TestGetProjects_Upstream403WithToken_RetriesUnauthenticated covers 403
-// (GitHub uses this for e.g. a token that lacks scope, not only 401 for
-// "bad credential") alongside 401.
-func TestGetProjects_Upstream403WithToken_RetriesUnauthenticated(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, hasAuth := r.Header["Authorization"]; hasAuth {
-			w.WriteHeader(http.StatusForbidden)
-			return
-		}
-		json.NewEncoder(w).Encode(githubRepo{Name: "Little-Town", HTMLURL: "https://github.com/alcash55/Little-Town"})
-	}))
-	defer server.Close()
-
-	cfg := config.Config{ProjectRepos: []string{"Little-Town"}, GHToken: "stale-token"}
-	h := New(cfg, WithBaseURL(server.URL))
-	router := newTestRouter(h)
-
-	rec := getProjects(t, router)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("403 on authenticated attempt, retry unauthenticated: status = %d, want %d; body: %s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-}
-
-// TestGetProjects_Upstream404NotRetried and the 500 case below prove the
-// retry is scoped to 401/403 only: neither a missing repo nor a server
-// error is a credential problem, and retrying either just doubles load for
-// no chance of a different outcome. Exactly one upstream call must happen.
+// TestGetProjects_Upstream404NotRetried and the 500 case below prove a
+// failed repo costs exactly one upstream call.
 func TestGetProjects_Upstream404NotRetried(t *testing.T) {
 	var calls int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -794,9 +757,7 @@ func TestGetProjects_Upstream500NotRetried(t *testing.T) {
 }
 
 // TestGetProjects_NoTokenConfigured_NoRetryPath proves that with no
-// GH_TOKEN at all, a 401 (e.g. GitHub rate-limiting an anonymous caller)
-// makes exactly one upstream call - there is no authenticated attempt to
-// fall back from, so the retry path must never fire.
+// GH_TOKEN, no Authorization header is sent and a 401 costs one call.
 func TestGetProjects_NoTokenConfigured_NoRetryPath(t *testing.T) {
 	var calls int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -818,40 +779,5 @@ func TestGetProjects_NoTokenConfigured_NoRetryPath(t *testing.T) {
 	}
 	if got := atomic.LoadInt32(&calls); got != 1 {
 		t.Errorf("upstream calls with no GH_TOKEN configured: got %d, want exactly 1 (nothing to retry without - a token was never sent in the first place)", got)
-	}
-}
-
-// TestGetProjects_AuthFallbackLoggedOncePerRefresh proves the fallback log
-// line appears exactly once per refresh even when every repo in the
-// allow-list independently hits the 401-then-retry path - a stale token
-// rejecting four repos must not produce four identical log lines.
-func TestGetProjects_AuthFallbackLoggedOncePerRefresh(t *testing.T) {
-	buf := captureLog(t)
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, hasAuth := r.Header["Authorization"]; hasAuth {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		name := path.Base(r.URL.Path)
-		json.NewEncoder(w).Encode(githubRepo{Name: name, HTMLURL: "https://github.com/alcash55/" + name})
-	}))
-	defer server.Close()
-
-	cfg := config.Config{ProjectRepos: []string{"Repo-A", "Repo-B", "Repo-C", "Repo-D"}, GHToken: "stale-token"}
-	h := New(cfg, WithBaseURL(server.URL))
-	router := newTestRouter(h)
-
-	rec := getProjects(t, router)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("4 repos, all 401-then-retry-succeed: status = %d, want %d; body: %s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-
-	const marker = "GH_TOKEN rejected"
-	if got := strings.Count(buf.String(), marker); got != 1 {
-		t.Errorf("log output contains %d occurrence(s) of %q across 4 repos that all hit the retry path, want exactly 1 - got log:\n%s", got, marker, buf.String())
-	}
-	if strings.Contains(buf.String(), "stale-token") {
-		t.Errorf("log output leaked the GH_TOKEN value. Got:\n%s", buf.String())
 	}
 }

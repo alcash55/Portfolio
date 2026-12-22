@@ -4,6 +4,7 @@
 package ttlcache
 
 import (
+	"errors"
 	"sync"
 	"time"
 )
@@ -25,6 +26,12 @@ type Cache[T any] struct {
 	// still getting a 200 from stale data. A later success does not clear it.
 	lastFailure   error
 	lastFailureAt time.Time
+
+	// failing is true while the most recent refresh failed. Get then waits
+	// retryAfter from lastFailureAt before it calls refresh again, so an
+	// upstream outage costs one call per retryAfter instead of one per
+	// request.
+	failing bool
 }
 
 type entry[T any] struct {
@@ -41,15 +48,20 @@ type refreshCall[T any] struct {
 	err   error
 }
 
+// maxRetryAfter caps the wait after a failed refresh. A long TTL should not
+// keep a recovered upstream out of the cache for that whole TTL.
+const maxRetryAfter = time.Minute
+
 // New builds a Cache whose entries expire ttl after they were fetched. now
 // is the clock; tests pass a fake one to cross the TTL without sleeping.
 func New[T any](ttl time.Duration, now func() time.Time) *Cache[T] {
 	return &Cache[T]{ttl: ttl, now: now}
 }
 
-// SetNow replaces the clock. Call it before the cache serves traffic.
-func (c *Cache[T]) SetNow(now func() time.Time) {
-	c.now = now
+// retryAfter is how long Get waits after a failed refresh before it tries
+// again: the TTL, capped at maxRetryAfter.
+func (c *Cache[T]) retryAfter() time.Duration {
+	return min(c.ttl, maxRetryAfter)
 }
 
 // Get returns the cached value if the TTL has not expired. On a cold or
@@ -59,12 +71,24 @@ func (c *Cache[T]) SetNow(now func() time.Time) {
 // propagating the error - old data beats no data, and also covers an
 // upstream outage. err is only non-nil when refresh failed and there is
 // genuinely nothing cached yet.
+//
+// After a failed refresh, Get serves the stale entry (or the last error)
+// without calling refresh until retryAfter has passed.
 func (c *Cache[T]) Get(refresh func() (T, error)) (value T, stale bool, err error) {
 	c.mu.Lock()
 	if c.entry != nil && c.now().Sub(c.entry.fetchedAt) < c.ttl {
 		value = c.entry.value
 		c.mu.Unlock()
 		return value, false, nil
+	}
+	if c.failing && c.inflight == nil && c.now().Sub(c.lastFailureAt) < c.retryAfter() {
+		e, lastErr := c.entry, c.lastFailure
+		c.mu.Unlock()
+		if e != nil {
+			return e.value, true, nil
+		}
+		var zero T
+		return zero, false, lastErr
 	}
 
 	call := c.inflight
@@ -76,22 +100,7 @@ func (c *Cache[T]) Get(refresh func() (T, error)) (value T, stale bool, err erro
 	c.mu.Unlock()
 
 	if leader {
-		call.value, call.err = refresh()
-
-		c.mu.Lock()
-		if call.err == nil {
-			c.entry = &entry[T]{value: call.value, fetchedAt: c.now()}
-		} else {
-			// Recorded here rather than only where Get returns an error to
-			// its caller, since a stale entry below makes that return path
-			// skip entirely.
-			c.lastFailure = call.err
-			c.lastFailureAt = c.now()
-		}
-		c.inflight = nil
-		c.mu.Unlock()
-
-		close(call.done)
+		c.lead(call, refresh)
 	} else {
 		<-call.done
 	}
@@ -109,6 +118,38 @@ func (c *Cache[T]) Get(refresh func() (T, error)) (value T, stale bool, err erro
 	var zero T
 	return zero, false, call.err
 }
+
+// lead runs refresh for every caller waiting on call and records the result.
+// The deferred block runs even if refresh panics, so followers are released
+// and the next Get can refresh again instead of waiting on done forever.
+func (c *Cache[T]) lead(call *refreshCall[T], refresh func() (T, error)) {
+	completed := false
+	defer func() {
+		if !completed {
+			call.err = errRefreshPanicked
+		}
+		c.mu.Lock()
+		if call.err == nil {
+			c.entry = &entry[T]{value: call.value, fetchedAt: c.now()}
+			c.failing = false
+		} else {
+			// Recorded here rather than only where Get returns an error to
+			// its caller, since a stale entry makes that return path skip.
+			c.lastFailure = call.err
+			c.lastFailureAt = c.now()
+			c.failing = true
+		}
+		c.inflight = nil
+		c.mu.Unlock()
+		close(call.done)
+	}()
+	call.value, call.err = refresh()
+	completed = true
+}
+
+// errRefreshPanicked is what followers of a refresh that panicked receive.
+// The panic itself keeps unwinding the leader's goroutine.
+var errRefreshPanicked = errors.New("ttlcache: refresh panicked")
 
 // State is a point-in-time read of the cache, for status diagnostics.
 type State[T any] struct {

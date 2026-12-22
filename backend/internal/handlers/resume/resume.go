@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/alcash55/Portfolio/internal/githubapi"
 	"github.com/alcash55/Portfolio/internal/ttlcache"
 	"github.com/alcash55/Portfolio/pkg/config"
 	"github.com/gin-gonic/gin"
@@ -29,7 +30,7 @@ const (
 	repoOwner      = "alcash55"
 	repoName       = "Resume"
 
-	// cacheTTL is roughly the brief's "about 10 minutes": long enough that
+	// cacheTTL is long enough that
 	// ordinary visitor traffic never turns into a GitHub API call per
 	// request, short enough that a new release shows up on the site without
 	// a deploy.
@@ -45,9 +46,8 @@ const (
 	versionHeader = "X-Resume-Version"
 )
 
-// defaultVariant is what GET /api/v1/resume (no :variant) serves. The
-// interface contract fixes this: "the site always shows the latest
-// [fullstack] release."
+// defaultVariant is what GET /api/v1/resume (no :variant) serves: the site
+// links the fullstack resume.
 const defaultVariant = "fullstack"
 
 // variants maps each contract-valid :variant value to the release asset
@@ -135,6 +135,7 @@ type Handler struct {
 	// across all three, so a cold-cache fetch for one variant can never
 	// block a concurrent request for a different, already-cached one.
 	caches map[string]*ttlcache.Cache[resumeAsset]
+	now    func() time.Time
 }
 
 // Option configures a Handler beyond its config.Config. Production code
@@ -156,11 +157,7 @@ func WithHTTPClient(client *http.Client) Option {
 // WithNow overrides the clock every per-variant cache uses for its TTL
 // (default time.Now), so tests can advance past the TTL without sleeping.
 func WithNow(now func() time.Time) Option {
-	return func(h *Handler) {
-		for _, c := range h.caches {
-			c.SetNow(now)
-		}
-	}
+	return func(h *Handler) { h.now = now }
 }
 
 // New builds a resume handler bound to cfg, with one cache pre-built per
@@ -171,18 +168,19 @@ func New(cfg config.Config, opts ...Option) *Handler {
 		client:  &http.Client{Timeout: githubTimeout},
 		baseURL: defaultBaseURL,
 		caches:  make(map[string]*ttlcache.Cache[resumeAsset], len(variants)),
-	}
-	for variant := range variants {
-		h.caches[variant] = ttlcache.New[resumeAsset](cacheTTL, time.Now)
+		now:     time.Now,
 	}
 	for _, opt := range opts {
 		opt(h)
+	}
+	for variant := range variants {
+		h.caches[variant] = ttlcache.New[resumeAsset](cacheTTL, h.now)
 	}
 	return h
 }
 
 // GetResume is the gin.HandlerFunc for GET /api/v1/resume: always the
-// fullstack variant, per the interface contract.
+// fullstack variant.
 func (h *Handler) GetResume(c *gin.Context) {
 	h.serveVariant(c, defaultVariant)
 }
@@ -201,22 +199,17 @@ func (h *Handler) GetResumeVariant(c *gin.Context) {
 
 // GetResumeStatus is the gin.HandlerFunc for GET /api/v1/resume/status: a
 // read-only diagnostic answering "is this misconfigured or is GitHub down"
-// from the response alone, with no Render dashboard visit needed. It never
-// returns anything but the token's presence as a bare boolean - not the
-// value, a prefix, a length, or a hash of it.
+// from the response alone. The route is public, so it reports the token's
+// presence as a bare boolean and failure times only. The failure reason,
+// which names the stage and GitHub's status, stays in the server log.
 func (h *Handler) GetResumeStatus(c *gin.Context) {
 	variantStatus := make(gin.H, len(variants))
 	for variant := range variants {
 		st := h.caches[variant].State()
 
-		lastFailureReason := ""
-		if st.LastFailure != nil {
-			lastFailureReason = failureReason(st.LastFailure)
-		}
 		entry := gin.H{
-			"cached":            st.Cached,
-			"releaseTag":        st.Value.tag,
-			"lastFailureReason": lastFailureReason,
+			"cached":     st.Cached,
+			"releaseTag": st.Value.tag,
 		}
 		if st.FetchedAt.IsZero() {
 			entry["lastSuccessAt"] = nil
@@ -358,10 +351,7 @@ func (h *Handler) fetchLatestRelease(ctx context.Context) (ghRelease, error) {
 	if err != nil {
 		return ghRelease{}, &fetchFailure{stage: stageResolveRelease, err: fmt.Errorf("building request: %w", err)}
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	// GitHub rejects requests with no User-Agent at all.
-	req.Header.Set("User-Agent", "alcash55-portfolio-backend")
-	req.Header.Set("Authorization", "Bearer "+h.cfg.ResumeGHToken)
+	githubapi.SetHeaders(req, githubapi.AcceptJSON, h.cfg.ResumeGHToken)
 
 	resp, err := h.client.Do(req)
 	if err != nil {
@@ -405,9 +395,7 @@ func (h *Handler) downloadAsset(ctx context.Context, assetURL string) ([]byte, e
 	if err != nil {
 		return nil, &fetchFailure{stage: stageDownloadAsset, err: fmt.Errorf("building request: %w", err)}
 	}
-	req.Header.Set("Accept", "application/octet-stream")
-	req.Header.Set("User-Agent", "alcash55-portfolio-backend")
-	req.Header.Set("Authorization", "Bearer "+h.cfg.ResumeGHToken)
+	githubapi.SetHeaders(req, githubapi.AcceptBinary, h.cfg.ResumeGHToken)
 
 	resp, err := h.client.Do(req)
 	if err != nil {
