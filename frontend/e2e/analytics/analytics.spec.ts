@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import type { Page, Request, Route } from '@playwright/test';
 import { fillForm, ok, send, stubContact } from '../contactStub';
 import { expect, test } from '../fixtures';
-import { IDLE_TIMEOUT_PAST_MS, watchForSdk } from '../watchForSdk';
+import { IDLE_TIMEOUT_PAST_MS, SDK_MARKER, watchForSdk } from '../watchForSdk';
 
 /** The properties these specs read. The SDK sends more, and each is checked by value. */
 interface CapturedProperties {
@@ -424,31 +424,64 @@ test.describe('traffic type', () => {
 });
 
 test.describe('analytics the visitor blocks', () => {
-  // A tracker blocker, Firefox tracking protection, or a response with no CORS header all end
-  // the same way for the page: the SDK's fetch rejects. None of it may reach the visitor.
+  /** Answers every PostHog host with `handle` and lists what it answered. */
+  async function blockPostHog(page: Page, handle: (route: Route) => Promise<void>) {
+    const blocked: string[] = [];
+    await page.route('**/*.posthog.com/**', async (route) => {
+      blocked.push(route.request().url());
+      await handle(route);
+    });
+    return blocked;
+  }
+
+  // Each returns the requests it stopped, so a test can tell a block the page survived from
+  // one that never happened. None of these may reach the visitor.
   const BLOCKS = {
-    'a blocker cancels every PostHog request': (route: Route) => route.abort('blockedbyclient'),
-    // Scripts load without CORS, so only the fetch and XHR calls lack the header here.
-    'PostHog answers without a CORS header': (route: Route) =>
-      route.request().resourceType() === 'script'
-        ? route.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
-        : route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":1}' }),
+    'a blocker cancels every PostHog request': (page: Page) =>
+      blockPostHog(page, (route) => route.abort('blockedbyclient')),
+    // Scripts load without CORS, so only the fetch and XHR calls are refused here. Playwright
+    // adds a matching CORS header to any answer that has none, so this names another origin.
+    'PostHog answers without allowing this origin': (page: Page) =>
+      blockPostHog(page, (route) =>
+        route.request().resourceType() === 'script'
+          ? route.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
+          : route.fulfill({
+              status: 200,
+              contentType: 'application/json',
+              headers: { 'access-control-allow-origin': 'https://other.example' },
+              body: '{"status":1}',
+            }),
+      ),
+    // The SDK is served from this site, so a blocker that knows its content stops the download.
+    'a blocker cancels the SDK download': async (page: Page) => {
+      const blocked: string[] = [];
+      await page.route('**/assets/*.js', async (route) => {
+        const response = await route.fetch();
+        if (!(await response.text()).includes(SDK_MARKER)) return route.fulfill({ response });
+        blocked.push(route.request().url());
+        return route.abort('blockedbyclient');
+      });
+      return blocked;
+    },
   };
 
-  for (const [name, handle] of Object.entries(BLOCKS)) {
+  for (const [name, block] of Object.entries(BLOCKS)) {
     test(`the page keeps working when ${name}`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.route('**/*.posthog.com/**', handle);
+      const blocked = await block(page);
 
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      // Past the 4 second idle timeout, so the SDK has started and failed by now.
-      await page.waitForTimeout(6000);
-      await page
-        .getByRole('link', { name: /^Read the write-up/ })
-        .first()
-        .click();
+      // The SDK starts and fails within this wait.
+      await page.waitForTimeout(IDLE_TIMEOUT_PAST_MS);
+      expect(blocked, 'requests the block stopped').not.toEqual([]);
+
+      const link = page.getByRole('link', { name: /^Read the write-up/ }).first();
+      const href = await link.getAttribute('href');
+      expect(href).toMatch(/^\/./);
+      await link.click();
+      await expect(page).toHaveURL(href ?? '');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
       expect(errors).toEqual([]);
