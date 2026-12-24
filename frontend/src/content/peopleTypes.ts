@@ -32,7 +32,7 @@ export type ExperienceSpec = ExperienceBase &
   (
     | {
         readonly writeUp: ExperienceWriteUp;
-        /** EX-23g. Shown beside the write-up link when the code belongs to a past employer. */
+        /** Shown beside the write-up link when the code belongs to a past employer. */
         readonly note?: string;
       }
     | {

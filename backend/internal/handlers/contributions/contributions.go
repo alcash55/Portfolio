@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/alcash55/Portfolio/internal/githubapi"
 	"github.com/alcash55/Portfolio/internal/ttlcache"
 	"github.com/alcash55/Portfolio/pkg/config"
 	"github.com/gin-gonic/gin"
@@ -134,8 +135,7 @@ func (h *Handler) fetch(ctx context.Context) ([]Week, error) {
 		return nil, fmt.Errorf("building request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "alcash55-portfolio-backend")
-	req.Header.Set("Authorization", "Bearer "+h.cfg.GHToken)
+	githubapi.SetHeaders(req, "", h.cfg.GHToken)
 
 	resp, err := h.client.Do(req)
 	if err != nil {

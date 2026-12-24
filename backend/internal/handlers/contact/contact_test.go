@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -339,5 +341,34 @@ func TestSendMessage_WebhookNonOK(t *testing.T) {
 				t.Errorf("SendMessage with webhook returning %d: client response body leaked the webhook's error text %q. Got: %s", tt.webhookHTTP, leakedDetail, rec.Body.String())
 			}
 		})
+	}
+}
+
+// A failed webhook call is logged so an outage is visible on Render, but the
+// line never holds the webhook URL, which is the credential.
+func TestSendMessage_WebhookFailureIsLoggedWithoutTheURL(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	hookURL := server.URL + "/api/webhooks/123/secret-part"
+
+	body, _ := json.Marshal(validMessage())
+	postJSON(t, newTestRouter(hookURL), body)
+	if !strings.Contains(buf.String(), "status 429") {
+		t.Errorf("log does not name the webhook status. Got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	postJSON(t, newTestRouter("http://127.0.0.1:1/api/webhooks/123/secret-part"), body)
+	if !strings.Contains(buf.String(), "webhook request failed") {
+		t.Errorf("log does not record the transport failure. Got:\n%s", buf.String())
+	}
+	if strings.Contains(buf.String(), "secret-part") {
+		t.Errorf("log leaked the webhook URL. Got:\n%s", buf.String())
 	}
 }

@@ -1058,3 +1058,16 @@ func TestParseSums(t *testing.T) {
 		t.Errorf("parsed %d entries, want 2: %v", len(got), got)
 	}
 }
+
+// GetFile trusts that a build holds every name in served. Extraction
+// guarantees every name in fileOrder, so the two lists must match.
+func TestServedMatchesFileOrder(t *testing.T) {
+	if len(served) != len(fileOrder) {
+		t.Fatalf("served has %d names, fileOrder has %d; want the same set", len(served), len(fileOrder))
+	}
+	for _, name := range fileOrder {
+		if _, ok := served[name]; !ok {
+			t.Errorf("fileOrder lists %q but served does not", name)
+		}
+	}
+}

@@ -112,6 +112,7 @@ export default defineConfig([
   // TanStack Router picks route files by path and each exports `Route`, so
   // the export name can't match the file name.
   {
+    // Router files export Route next to their components by design.
     files: ['src/routes/**', 'src/test/**', '**/*.test.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',

@@ -2,7 +2,7 @@
 // value. Vite inlines every VITE_ prefixed value into the client bundle
 // verbatim. A credential reaching every visitor that way is a bug class this app
 // cannot afford to repeat. A Discord webhook set as VITE_WEBHOOK_URL did exactly
-// that for roughly two years before the contact form moved server-side (issue 29).
+// that for roughly two years before the contact form moved server-side.
 //
 // Matched against the *value*, not the variable name. VITE_POSTHOG_PROJECT_TOKEN
 // is a write-only ingest key that is meant to ship in the bundle (see
@@ -48,7 +48,7 @@ export function assertNoCredentialShapedViteEnv(env) {
     throw new Error(
       `Build blocked: ${offenders.join(', ')} looks like a credential (webhook URL, API key, or private ` +
         `key) but is VITE_-prefixed, which means Vite inlines it into the public client bundle. Move it ` +
-        `server-side (a non-VITE_ env var the Go backend reads) instead. See issue #29.`,
+        `server-side (a non-VITE_ env var the Go backend reads) instead.`,
     );
   }
 }

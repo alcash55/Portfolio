@@ -7,13 +7,27 @@ interface ChapterIndex {
 }
 
 /**
+ * Moves focus to `heading` once the popover finishes closing. Returns a cancel function.
+ * The toggle event for "closed" comes after the browser hands focus back to the opener.
+ */
+function focusWhenClosed(popover: HTMLElement, heading: HTMLElement): () => void {
+  const onClosed = (event: Event) => {
+    if (!('newState' in event) || event.newState !== 'closed') return;
+    popover.removeEventListener('toggle', onClosed);
+    heading.focus({ preventScroll: true });
+  };
+  popover.addEventListener('toggle', onClosed);
+  return () => popover.removeEventListener('toggle', onClosed);
+}
+
+/**
  * Behavior for the chapter index popover: focus on the current row when it opens,
  * arrow-key movement between rows, and focus on the chosen chapter's heading.
  * The browser already handles Esc, light dismiss and focus return.
  */
 export function useChapterIndex(): ChapterIndex {
   const popoverRef = useRef<HTMLDivElement>(null);
-  const focusTimer = useRef<number | undefined>(undefined);
+  const stopWaiting = useRef<() => void>(() => {});
 
   // Opening puts focus on the current row, so arrow keys start where you are.
   useEffect(() => {
@@ -29,7 +43,7 @@ export function useChapterIndex(): ChapterIndex {
     return () => popover.removeEventListener('toggle', onToggle);
   }, []);
 
-  useEffect(() => () => window.clearTimeout(focusTimer.current), []);
+  useEffect(() => () => stopWaiting.current(), []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a'));
@@ -50,17 +64,17 @@ export function useChapterIndex(): ChapterIndex {
     links[next]?.focus({ preventScroll: true });
   }
 
-  // The hash jump moves the page. Focus follows to the heading once the popover has
-  // handed focus back, which Firefox does after a short delay.
+  // The hash jump moves the page. Closing the popover hands focus back to the button that
+  // opened it, and the toggle event comes after that, so focus moves to the heading there.
   function onPick(id: string) {
-    popoverRef.current?.hidePopover();
+    const popover = popoverRef.current;
     const target = document.getElementById(id);
     const heading = target?.matches('h1, h2')
       ? target
       : target?.querySelector<HTMLElement>('h1, h2');
-    window.clearTimeout(focusTimer.current);
-    if (heading)
-      focusTimer.current = window.setTimeout(() => heading.focus({ preventScroll: true }), 120);
+    stopWaiting.current();
+    if (popover && heading) stopWaiting.current = focusWhenClosed(popover, heading);
+    popover?.hidePopover();
   }
 
   return { popoverRef, onKeyDown, onPick };

@@ -20,8 +20,7 @@ import (
 
 // contactRateLimit is the budget for POST /api/v1/contact: a human sends one
 // message, so 5 requests/minute per IP with a burst of 5 never throttles
-// real traffic while still bounding how fast the endpoint's permanently
-// public Discord webhook URL can be hammered.
+// real traffic while bounding how fast this endpoint can post to Discord.
 const (
 	contactRateLimit      = 5
 	contactRateWindow     = time.Minute
@@ -49,36 +48,20 @@ func isLocalhost(origin string) bool {
 func New(cfg config.Config) *gin.Engine {
 	router := gin.Default()
 
-	// No explicit router.SetTrustedProxies() call here, deliberately.
-	//
-	// It was added for an earlier version of the B1 rate limiter, which
-	// keyed on gin's c.ClientIP(). That turned out to be a real bypass:
-	// trusting every peer (the only option, since Render's proxy IP isn't a
-	// published, stable range to pin to) also trusts every entry *inside*
-	// X-Forwarded-For, so ClientIP() walks to the LEFTMOST entry - the one
-	// fully under the client's control. Verified empirically: rotating a
-	// forged header defeated the limiter completely (0/40 requests
-	// blocked). The rate limiter (internal/ratelimit) no longer depends on
-	// trusted-proxy config at all - it extracts its own key directly from
-	// the header (see ratelimit.clientKey), taking the rightmost entry,
-	// which a client cannot influence.
-	//
-	// Worth keeping as a note for whoever looks at this next: gin's own
-	// New()/Default() already default trustedCIDRs to 0.0.0.0/0 and ::/0
-	// (confirmed by reading gin.go) - so calling SetTrustedProxies with
-	// those same values, as this code used to, was never actually changing
-	// gin's behavior; it only made an existing default explicit. That
-	// default still applies to any other c.ClientIP() consumer (currently
-	// just gin's own access-log Logger middleware), which is a low-stakes,
-	// informational-only use of a spoofable value.
+	// No SetTrustedProxies call: Render's proxy has no stable range to pin,
+	// so gin keeps its trust-all default and ClientIP() returns the leftmost
+	// X-Forwarded-For entry, which the client controls. Nothing that matters
+	// reads ClientIP(). The rate limiter takes the rightmost entry itself
+	// (ratelimit.clientKey), and only gin's access log uses ClientIP().
 
+	// The site sends only simple GETs and a JSON POST with no cookies or
+	// Authorization header, so the policy allows nothing more.
 	corsConfig := cors.Config{
-		AllowOrigins:     cfg.AllowedOrigins,
-		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: true,
-		MaxAge:           12 * time.Hour,
+		AllowOrigins:  cfg.AllowedOrigins,
+		AllowMethods:  []string{"GET", "POST", "OPTIONS"},
+		AllowHeaders:  []string{"Content-Type"},
+		ExposeHeaders: []string{"Content-Length"},
+		MaxAge:        12 * time.Hour,
 	}
 
 	// Local development only - see Config.AllowAnyLocalhost.
@@ -106,9 +89,7 @@ func New(cfg config.Config) *gin.Engine {
 	golemHandler := golem.New(cfg)
 
 	// One instance on Render, so an in-process limiter needs no shared
-	// store. Built fresh per call to New() rather than as a package-level
-	// var so each router (and, in production, the one process) owns an
-	// independent bucket map.
+	// store. Built per router so tests get independent buckets.
 	contactLimiter := ratelimit.New(ratelimit.Config{
 		Rate:       contactRateLimit,
 		Burst:      contactRateBurst,
@@ -122,43 +103,24 @@ func New(cfg config.Config) *gin.Engine {
 		// /api/v1
 		v1 := api.Group("/v1")
 		{
-			// /api/v1/contact - rate limited; deliberately not applied to
-			// /healthz or /, since the keep-alive workflow that pings /healthz
-			// every ~10 minutes to stop Render's free plan from spinning down
-			// (.github/workflows/keep-alive.yml) must never be able to trip a
-			// 429 on the one endpoint that exists to prove the service is up.
+			// Only /contact is rate limited, because each request posts to
+			// Discord. /healthz stays unlimited so the keep-alive ping can
+			// never draw a 429.
 			contactRoutes := v1.Group("/contact")
 			contactRoutes.POST("", ratelimit.Middleware(contactLimiter), contactHandler.SendMessage)
 
-			// /api/v1/projects - deliberately not behind the rate limiter,
-			// same reasoning as /healthz and /. Unlike /contact, which
-			// forwards every request to a permanently-public webhook URL,
-			// this endpoint's real cost (a GitHub API call) is already
-			// bounded to at most one per hour by projects.Handler's cache
-			// regardless of request volume - concurrent requests single-
-			// flight onto that one call, so there's no per-request cost for
-			// a limiter to protect against here.
+			// The GitHub-backed reads are unlimited: each handler's cache
+			// single-flights refreshes, so request volume does not reach
+			// GitHub. A fresh entry costs nothing, and a failed refresh is
+			// retried at most once a minute. Refresh cadence is the TTL:
+			// an hour for projects, ci-actions and contributions, ten
+			// minutes per resume variant.
 			v1.GET("/projects", projectsHandler.GetProjects)
-
-			// /api/v1/ci-actions - not rate limited, same reasoning as
-			// /projects: a refresh (one tree call plus one raw-file call per
-			// action) happens at most once an hour in ciactions.Handler's
-			// cache, however many requests arrive.
 			v1.GET("/ci-actions", ciActionsHandler.GetCIActions)
-
-			// /api/v1/contributions - not rate limited, same reasoning as
-			// /projects: one GraphQL call an hour at most, whatever the traffic.
 			v1.GET("/contributions", contributionsHandler.GetContributions)
 
-			// /api/v1/resume[/:variant] - deliberately not behind the rate
-			// limiter, same reasoning as /projects: its real cost (a GitHub
-			// Contents API call) is already bounded to at most one per
-			// variant every ~10 minutes by resume.Handler's per-variant
-			// cache, regardless of request volume.
-			//
 			// /status is registered before /:variant so gin resolves it as
-			// the static route rather than treating "status" as a variant
-			// value.
+			// the static route rather than treating "status" as a variant.
 			resumeRoutes := v1.Group("/resume")
 			resumeRoutes.GET("", resumeHandler.GetResume)
 			resumeRoutes.GET("/status", resumeHandler.GetResumeStatus)

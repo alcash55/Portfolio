@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alcash55/Portfolio/internal/githubapi"
 )
 
 const (
@@ -397,9 +399,7 @@ func (h *Handler) getAsset(ctx context.Context, client *http.Client, assetURL st
 	if err != nil {
 		return nil, fmt.Errorf("building request: %w", err)
 	}
-	req.Header.Set("Accept", "application/octet-stream")
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Authorization", "Bearer "+h.cfg.GolemGHToken)
+	githubapi.SetHeaders(req, githubapi.AcceptBinary, h.cfg.GolemGHToken)
 
 	resp, err := client.Do(req)
 	if err != nil {

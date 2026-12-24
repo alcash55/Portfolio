@@ -284,6 +284,29 @@ func TestCORS_AllowAnyLocalhost_RandomPort(t *testing.T) {
 	}
 }
 
+// TestCORS_PolicyAllowsOnlyWhatTheSiteSends pins the preflight answer for an
+// allowed origin: GET and POST with Content-Type, and no credentials. The
+// site sends no cookies and no Authorization header, so allowing either
+// would only widen what another allowed origin's script could do.
+func TestCORS_PolicyAllowsOnlyWhatTheSiteSends(t *testing.T) {
+	// Not example.com: that is httptest's request host, and the middleware
+	// passes a same-origin request through without CORS headers.
+	router := New(testConfig([]string{"https://site.test"}, false))
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, preflightRequest("/api/v1/contact", "https://site.test"))
+	h := rec.Header()
+	if got := h.Get("Access-Control-Allow-Credentials"); got != "" {
+		t.Errorf("Access-Control-Allow-Credentials = %q, want absent", got)
+	}
+	if got := h.Get("Access-Control-Allow-Methods"); got != "GET,POST,OPTIONS" {
+		t.Errorf("Access-Control-Allow-Methods = %q, want GET,POST,OPTIONS", got)
+	}
+	if got := strings.ToLower(h.Get("Access-Control-Allow-Headers")); got != "content-type" {
+		t.Errorf("Access-Control-Allow-Headers = %q, want content-type", got)
+	}
+}
+
 // --- rate limiting wired onto POST /api/v1/contact ---
 //
 // The token-bucket algorithm itself (refill, per-key independence, stale

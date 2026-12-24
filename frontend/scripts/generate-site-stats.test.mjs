@@ -7,6 +7,7 @@ import {
   countVitestTests,
   fingerprintTree,
   generateSiteStats,
+  isIncomplete,
   renderSiteStats,
 } from './generate-site-stats.mjs';
 
@@ -182,5 +183,26 @@ describe('generateSiteStats', () => {
     const result = await generateSiteStats({ root, out, run, log });
 
     expect(result).toEqual({ unitTests: 3, browserTests: 3, status: 'written' });
+  });
+
+  it('writes a placeholder before the runners start, so a test that imports the stats can load', async () => {
+    let seen;
+    const run = vi.fn(async (kind) => {
+      seen ??= await readFile(out, 'utf8').catch(() => 'missing');
+      return good[kind];
+    });
+
+    await generateSiteStats({ root, out, run, log });
+
+    expect(seen).toContain('unitTests: null,');
+  });
+});
+
+describe('isIncomplete', () => {
+  it('flags a written result with a missing count, which strict mode turns into a failure', () => {
+    expect(isIncomplete({ status: 'written', unitTests: 3, browserTests: null })).toBe(true);
+    expect(isIncomplete({ status: 'written', unitTests: null, browserTests: 3 })).toBe(true);
+    expect(isIncomplete({ status: 'written', unitTests: 3, browserTests: 3 })).toBe(false);
+    expect(isIncomplete({ status: 'unchanged' })).toBe(false);
   });
 });

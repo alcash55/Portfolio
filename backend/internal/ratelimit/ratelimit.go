@@ -1,10 +1,9 @@
 // Package ratelimit implements a per-key in-memory token bucket rate
 // limiter.
 //
-// It exists specifically to protect POST /api/v1/contact: that endpoint
-// forwards to a Discord webhook URL that is permanently public (it was
-// inlined into a deployed bundle and is not being rotated), so this limiter
-// is the only thing standing between that known URL and a flooded channel.
+// It bounds POST /api/v1/contact, which posts each message to a Discord
+// webhook. It limits this endpoint only: anyone holding the webhook URL can
+// post to Discord directly, so a leaked URL needs rotating, not a limiter.
 package ratelimit
 
 import (

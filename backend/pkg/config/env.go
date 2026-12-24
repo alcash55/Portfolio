@@ -26,7 +26,7 @@ func loadEnv() {
 	// global state. The alternative, taking the directory as a parameter so
 	// a fake can return an error, would add a seam with no caller besides
 	// this one test. Neither trade is worth it for a branch that just logs
-	// and falls back to the existing environment. See issue #52.
+	// and falls back to the existing environment.
 	dir, err := os.Getwd()
 	if err != nil {
 		log.Printf("could not determine working directory (%v), using the existing environment", err)
