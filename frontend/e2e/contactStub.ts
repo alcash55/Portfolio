@@ -74,7 +74,7 @@ export function heldReply(): { respond: (route: Route) => Promise<void>; release
   return { respond, release: () => release() };
 }
 
-/** Past the form's 4 second slow hint, which src/components/contact/useContactForm.ts sets. */
+/** Past the form's 4 second slow hint, which src/components/contact/useSlowHint.ts sets. */
 export const PAST_SLOW_HINT_MS = 4_100;
 
 /**
