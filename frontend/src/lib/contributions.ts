@@ -17,7 +17,8 @@ export interface ContributionSummary {
 export const SHOWN_WEEKS = 26;
 
 // The graph sits on the first screen with its size held, so a late answer moves nothing.
-// A cold Render API takes about 30 seconds to wake. Twenty covers most of that.
+// A cold Render API takes a while to wake. Twenty seconds covers a short sleep and gives up on a
+// long one.
 export const CONTRIBUTIONS_TIMEOUT_MS = 20_000;
 
 const isCount = <T>(n: T): n is T & number =>

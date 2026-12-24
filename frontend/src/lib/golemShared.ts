@@ -12,8 +12,8 @@ export const HTTP_NOT_FOUND = 404;
 export const HTTP_BAD_GATEWAY = 502;
 export const HTTP_UNAVAILABLE = 503;
 
-// A cold Render instance wakes in about 30 seconds and then downloads and checks the zip,
-// and the first visitor after a release waits for both. Only the wait for headers counts.
+// A cold Render instance has to wake and then download and check the zip, and the first
+// visitor after a release waits for both. Only the wait for headers counts.
 export const GOLEM_TIMEOUT_MS = 120_000;
 
 // The release tags the API accepts. Anything else never reaches the API.

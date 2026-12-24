@@ -15,8 +15,8 @@ export type ContactErrorKind =
 
 export type SendResult = { ok: true } | { ok: false; kind: ContactErrorKind };
 
-// A cold API host can take close to a minute to wake. Aborting at 60 seconds
-// leaves room for that instead of failing a request that was about to succeed.
+// A cold API host can take a long time to wake. Aborting at 60 seconds leaves room for that
+// instead of failing a request that was about to succeed.
 export const CONTACT_TIMEOUT_MS = 60_000;
 
 export type SendDeps = {

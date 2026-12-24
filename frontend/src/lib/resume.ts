@@ -11,8 +11,8 @@ export const RESUME_LABEL = 'View resume';
  */
 export const RESUME_LINK_NAME = `${RESUME_LABEL} (PDF, opens in a new tab)`;
 
-// Render's free tier takes about 30 seconds to wake. The keep-alive ping makes that rare,
-// and failing sooner would show the explanation page for a request about to succeed.
+// Render's free tier sleeps when idle and takes a while to wake. The keep-alive ping makes that
+// rare, and failing sooner would show the explanation page for a request about to succeed.
 export const RESUME_TIMEOUT_MS = 35_000;
 
 export interface ResumeDeps {

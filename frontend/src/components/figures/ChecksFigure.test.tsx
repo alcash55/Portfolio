@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,10 +8,14 @@ import { ACTION_COUNT_WORD, CHECK_ROWS } from '~/content/checks';
 import { ChecksFigure } from './ChecksFigure';
 import { setReducedMotion, stubIntersectionObserver } from './figureTestKit';
 import { defined } from '~/test/dom';
+import { API_KEYS } from '~/lib/apiReads';
+import { newTestClient, renderWithQuery, withQuery } from '~/test/query';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
 });
 
 const FROM_API = [
@@ -27,7 +32,7 @@ function placeFigureAt(top: number) {
 
 describe('ChecksFigure', () => {
   it('lists every action in the repo, each passing', () => {
-    render(<ChecksFigure />);
+    renderWithQuery(<ChecksFigure />);
     const list = screen.getByRole('list', {
       name: `The ${ACTION_COUNT_WORD} actions in the repo, each passing`,
     });
@@ -40,7 +45,7 @@ describe('ChecksFigure', () => {
   });
 
   it('hides every row past the fourth on a phone until Show more is pressed', async () => {
-    render(<ChecksFigure />);
+    renderWithQuery(<ChecksFigure />);
     const rows = screen.getAllByRole('listitem');
     const hidden = (el: HTMLElement) => el.className.includes('max-[900px]:hidden');
     expect(rows.map(hidden)).toEqual(rows.map((_, i) => i >= 4));
@@ -54,7 +59,7 @@ describe('ChecksFigure', () => {
   });
 
   it('says how many passed in the header, from the same count as the rows', () => {
-    render(<ChecksFigure />);
+    renderWithQuery(<ChecksFigure />);
     expect(screen.getByText('Checks')).toBeInTheDocument();
     expect(
       screen.getByText(`${CHECK_ROWS.length} of ${CHECK_ROWS.length} passed`),
@@ -62,7 +67,7 @@ describe('ChecksFigure', () => {
   });
 
   it('lets a long action name break after each slash', () => {
-    const { container } = render(<ChecksFigure />);
+    const { container } = renderWithQuery(<ChecksFigure />);
     const names = [...container.querySelectorAll('code')].filter((c) => c.closest('li'));
     const nested = names.find((c) => c.textContent === 'notifications/discord-messages');
     expect(nested?.innerHTML).toBe('notifications/<wbr>discord-messages');
@@ -70,20 +75,20 @@ describe('ChecksFigure', () => {
   });
 
   it('explains how the actions are called', () => {
-    render(<ChecksFigure />);
+    renderWithQuery(<ChecksFigure />);
     expect(screen.getByText(/Each one is called as/)).toHaveTextContent(
       'Each one is called as alcash55/ac-composite-actions/<action>, at @main or a pinned commit.',
     );
   });
 
   it('describes what each action does under its name', () => {
-    render(<ChecksFigure />);
+    renderWithQuery(<ChecksFigure />);
     expect(screen.getByText('Scores a resume PDF for ATS compatibility')).toBeInTheDocument();
     expect(screen.getByText('Sends a message to a Discord channel')).toBeInTheDocument();
   });
 
   it('ships every row passed in the server HTML, with no running state', () => {
-    const html = renderToStaticMarkup(<ChecksFigure />);
+    const html = renderToStaticMarkup(withQuery(<ChecksFigure />));
     expect(html.match(/Passed/g)).toHaveLength(CHECK_ROWS.length);
     // Match the attribute only: class names such as in-data-run:animate-* contain the same text.
     expect(html).not.toMatch(/ data-run[ =>]/);
@@ -91,7 +96,7 @@ describe('ChecksFigure', () => {
 
   it('plays while in view and resets when it leaves', () => {
     const io = stubIntersectionObserver();
-    const { container } = render(<ChecksFigure />);
+    const { container } = renderWithQuery(<ChecksFigure />);
     const figure = defined(container.firstElementChild, 'figure');
     expect(io.thresholds(figure)).toEqual([0.4]);
     act(() => io.show(figure, true));
@@ -103,7 +108,7 @@ describe('ChecksFigure', () => {
   it('stays still when the reader prefers reduced motion', () => {
     const io = stubIntersectionObserver();
     setReducedMotion(true);
-    const { container } = render(<ChecksFigure />);
+    const { container } = renderWithQuery(<ChecksFigure />);
     const figure = defined(container.firstElementChild, 'figure');
     expect(io.watching(figure)).toBe(0);
     expect(figure).not.toHaveAttribute('data-run');
@@ -112,7 +117,7 @@ describe('ChecksFigure', () => {
   describe('with the list from the API', () => {
     it('swaps in the live list when it arrives while the figure is below the screen', async () => {
       placeFigureAt(2000);
-      render(<ChecksFigure loadActions={() => Promise.resolve(FROM_API)} />);
+      renderWithQuery(<ChecksFigure loadActions={() => Promise.resolve(FROM_API)} />);
       const list = await screen.findByRole('list', {
         name: 'The two actions in the repo, each passing',
       });
@@ -124,8 +129,8 @@ describe('ChecksFigure', () => {
     it('keeps the list it has when the answer arrives with the figure on screen', async () => {
       placeFigureAt(100);
       const load = vi.fn(() => Promise.resolve(FROM_API));
-      render(<ChecksFigure loadActions={load} />);
-      await waitFor(() => expect(load).toHaveBeenCalled());
+      const { client } = renderWithQuery(<ChecksFigure loadActions={load} />);
+      await waitFor(() => expect(client.getQueryData(API_KEYS.ciActions)).toEqual(FROM_API));
       await act(() => Promise.resolve());
       expect(
         screen.getByText(`${CHECK_ROWS.length} of ${CHECK_ROWS.length} passed`),
@@ -135,8 +140,8 @@ describe('ChecksFigure', () => {
     it('applies a held answer once a scroll leaves the figure below the screen', async () => {
       placeFigureAt(100);
       const load = vi.fn(() => Promise.resolve(FROM_API));
-      render(<ChecksFigure loadActions={load} />);
-      await waitFor(() => expect(load).toHaveBeenCalled());
+      const { client } = renderWithQuery(<ChecksFigure loadActions={load} />);
+      await waitFor(() => expect(client.getQueryData(API_KEYS.ciActions)).toEqual(FROM_API));
       await act(() => Promise.resolve());
       expect(screen.queryByText('2 of 2 passed')).not.toBeInTheDocument();
 
@@ -151,7 +156,7 @@ describe('ChecksFigure', () => {
     it('keeps the fallback list when the API gives nothing', async () => {
       placeFigureAt(2000);
       const load = vi.fn(() => Promise.resolve(null));
-      render(<ChecksFigure loadActions={load} />);
+      renderWithQuery(<ChecksFigure loadActions={load} />);
       await waitFor(() => expect(load).toHaveBeenCalled());
       await act(() => Promise.resolve());
       expect(screen.getAllByText('Passed')).toHaveLength(CHECK_ROWS.length);
@@ -159,8 +164,75 @@ describe('ChecksFigure', () => {
 
     it('never asks the API during a server render', () => {
       const load = vi.fn(() => Promise.resolve(FROM_API));
-      renderToStaticMarkup(<ChecksFigure loadActions={load} />);
+      renderToStaticMarkup(withQuery(<ChecksFigure loadActions={load} />));
       expect(load).not.toHaveBeenCalled();
+    });
+
+    it('reuses the answer on a second mount and still waits for the figure to be below the screen', async () => {
+      placeFigureAt(2000);
+      const load = vi.fn(() => Promise.resolve(FROM_API));
+      const client = newTestClient();
+      const first = renderWithQuery(<ChecksFigure loadActions={load} />, client);
+      await screen.findByText('2 of 2 passed');
+      first.unmount();
+
+      placeFigureAt(100);
+      renderWithQuery(<ChecksFigure loadActions={load} />, client);
+      await act(() => Promise.resolve());
+      // The saved answer is not applied while the figure is on screen: that would move the page.
+      expect(screen.queryByText('2 of 2 passed')).not.toBeInTheDocument();
+      expect(
+        screen.getByText(`${CHECK_ROWS.length} of ${CHECK_ROWS.length} passed`),
+      ).toBeInTheDocument();
+
+      placeFigureAt(2000);
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+      expect(screen.getByText('2 of 2 passed')).toBeInTheDocument();
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask again when the tab regains focus or the network returns after an empty answer', async () => {
+      // An empty answer is stale at once, so only the refetch options keep this from asking again.
+      placeFigureAt(2000);
+      const load = vi.fn(() => Promise.resolve(null));
+      renderWithQuery(<ChecksFigure loadActions={load} />);
+      await waitFor(() => expect(load).toHaveBeenCalled());
+      await act(() => Promise.resolve());
+
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+        // Query resumes work after a reconnect on a later tick.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not repeat a load that throws, and keeps the fallback list', async () => {
+      placeFigureAt(2000);
+      const load = vi.fn<() => Promise<null>>(() => Promise.reject(new Error('boom')));
+      renderWithQuery(<ChecksFigure loadActions={load} />);
+      await waitFor(() => expect(load).toHaveBeenCalled());
+
+      // Query waits one second before its first default retry.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByText('Passed')).toHaveLength(CHECK_ROWS.length);
+    });
+
+    it('still asks when the browser reports it is offline, as a plain fetch would', async () => {
+      placeFigureAt(2000);
+      onlineManager.setOnline(false);
+      const load = vi.fn(() => Promise.resolve(FROM_API));
+      renderWithQuery(<ChecksFigure loadActions={load} />);
+
+      expect(await screen.findByText('2 of 2 passed')).toBeInTheDocument();
     });
   });
 });

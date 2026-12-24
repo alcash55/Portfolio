@@ -13,8 +13,10 @@ and not the dev server.
 
 The API is a separate Go service on Render's free plan. It holds the tokens (GitHub, Discord
 webhook) that must not reach a browser. The free plan spins the service down when idle, and the
-next request waits for a cold start. Code comments put that wait between about 12 and 50
-seconds, and they disagree, so treat it as tens of seconds.
+next request waits for a cold start. Nobody has measured that wait in this repo. Render documents
+about a minute and the code gives no figure, so treat it as tens of seconds and size every timeout
+to fail gracefully, not to match a number. `keep-alive.yml` pings `/healthz` to make cold starts
+rare, but GitHub can delay scheduled runs, so a cold start still happens.
 
 ## Nothing above the fold waits on the API
 
@@ -39,18 +41,49 @@ page when the API fails. The Golem proxy answers `502`.
 
 ## TanStack Query
 
-`src/router.tsx` creates a `QueryClient` per router and calls `setupRouterSsrQueryIntegration`.
-The client is new for each router so two server renders never share cached data.
+Every call the browser makes to the Go API goes through Query. `src/router.tsx` creates a
+`QueryClient` per router and calls `setupRouterSsrQueryIntegration`. The client is new for each
+router so two server renders never share cached data.
 
-Only one thing uses it: the contact form's `useMutation` in `useContactSend.ts`. Nothing calls
-`useQuery`. The two reads that could use it, `fetchCiActions` and `fetchContributions`, are
-plain functions run in an effect. They need what Query would not give them without extra
-setup: a fetch that never starts on the server, an answer held until the figure is off screen,
-and `null` on failure instead of an error state. The git history holds no decision to adopt
-Query for reads. The integration arrived with the route scaffold, ahead of any data loading.
+| Call | Query | Where |
+| --- | --- | --- |
+| `GET /api/v1/ci-actions` | `useQuery`, key `['api', 'ci-actions']` | `ChecksFigure.tsx` |
+| `GET /api/v1/contributions` | `useQuery`, key `['api', 'contributions']` | `ContributionGraph.tsx` |
+| `POST /api/v1/contact` | `useMutation` | `useContactSend.ts` |
 
-This leaves an unused dependency and an unused SSR integration. Whether to remove them or move
-the two reads onto `useQuery` is Alex's call. No code changed for this page.
+The query functions are the plain `fetchCiActions` and `fetchContributions`, unchanged. Each one
+parses the body into typed data at the boundary and answers `null` on any failure, so a query
+holds either typed data or the fact that the API had nothing. `null` means "keep the static
+content", so an API outage changes no page.
+
+`apiRead` in `src/lib/apiReads.ts` sets the options both reads share. Each default it overrides
+would send more requests or repeat a slow failure against an API that sleeps:
+
+- `retry: false`. A failed read already waited out its own timeout. A retry makes the visitor
+  wait that long again, up to three more times with the default.
+- `refetchOnWindowFocus: false` and `refetchOnReconnect: false`. The page works without these
+  answers, so switching tabs is no reason to wake the API.
+- `networkMode: 'always'`. The default pauses a query while the browser reports offline, which
+  would hold the graph on "Loading" forever. A plain fetch fails and the page moves on.
+- `staleTime` is infinite for an answer and zero for `null`. A second visit to the home page in
+  the same session asks nothing. After a failure the next mount asks once more, because the API
+  may have woken.
+
+A server render never starts a query, so the first byte still does not wait on the API. The
+client renders the same loading state the server sent, then the query starts after hydration.
+The timeouts (5 seconds, 20 seconds) stay inside the fetch functions with their own
+`AbortController`. Query does not cancel a request when a component unmounts, so a visitor who
+leaves the page mid-wait still warms the cache for the next mount.
+
+The saved answer never changes a first paint. `ChecksFigure` always starts from the static rows
+and applies a saved or fresh answer only while the figure is wholly below the viewport. The
+contribution graph's Try again button calls `refetch`, and the loading caption appears on the
+next tick, not inside the click.
+
+The Worker's own fetches do not use Query. `/resume` and the Golem build proxy run in a server
+route that has no component, no cache to share and no retry to tune, and the visitor asked for a
+file, so a plain `fetch` with its timeout is all they need. Query is a client-side cache for
+components.
 
 ## Build-time configuration
 

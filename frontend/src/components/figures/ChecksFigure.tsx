@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { Fragment, useEffect, useState, type RefObject } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { CHECK_ROWS, checkRowsFrom, type CheckRow } from '~/content/checks';
+import { API_KEYS, apiRead } from '~/lib/apiReads';
 import { apiUrl } from '~/lib/apiUrl';
 import { countWord, fetchCiActions, type RepoAction } from '~/lib/ciActions';
 import { cssVars, useInView } from './hooks';
@@ -48,39 +50,33 @@ const loadFromApi: LoadActions = () =>
   fetchCiActions({ fetch: (input, init) => fetch(input, init), apiUrl: apiUrl() });
 
 /**
- * The server renders the fallback rows and the browser asks the API after hydration. An SSR
- * fetch would hold the first byte of the home page for as long as a cold API takes to wake,
- * about 30 seconds on Render's free tier, to update one figure below the fold. The answer
- * only replaces the rows while the figure is wholly below the screen, where a change in its
- * height moves nothing the reader can see. An answer that lands while the figure is on screen
- * or above it waits, and goes in the next time a scroll leaves the figure wholly below.
+ * The server renders the fallback rows and the browser asks the API after hydration, through
+ * a query that never starts on the server. An SSR fetch would hold the first byte of the home
+ * page for as long as a cold API takes to wake, to update one figure below the fold. The
+ * answer only replaces the rows while the figure is wholly below the screen, where a change in
+ * its height moves nothing the reader can see. An answer that lands while the figure is on
+ * screen or above it waits, and goes in the next time a scroll leaves the figure wholly below.
+ * A saved answer from an earlier visit waits the same way, so the first paint never changes.
  */
 function useCheckRows(ref: RefObject<Element | null>, load: LoadActions): readonly CheckRow[] {
   const [rows, setRows] = useState(CHECK_ROWS);
+  const { data: actions } = useQuery(apiRead(API_KEYS.ciActions, load));
   useEffect(() => {
-    let live = true;
-    let stopWaiting = () => {};
-    void load().then((actions) => {
-      if (!live || !actions) return;
-      const next = checkRowsFrom(actions);
-      const applyIfBelow = () => {
-        const el = ref.current;
-        if (!el || el.getBoundingClientRect().top < window.innerHeight) return false;
-        setRows(next);
-        return true;
-      };
-      if (applyIfBelow()) return;
-      const onScroll = () => {
-        if (applyIfBelow()) stopWaiting();
-      };
-      window.addEventListener('scroll', onScroll, { passive: true });
-      stopWaiting = () => window.removeEventListener('scroll', onScroll);
-    });
-    return () => {
-      live = false;
-      stopWaiting();
+    if (!actions) return;
+    const next = checkRowsFrom(actions);
+    const applyIfBelow = () => {
+      const el = ref.current;
+      if (!el || el.getBoundingClientRect().top < window.innerHeight) return false;
+      setRows(next);
+      return true;
     };
-  }, [ref, load]);
+    if (applyIfBelow()) return;
+    const onScroll = () => {
+      if (applyIfBelow()) window.removeEventListener('scroll', onScroll);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [ref, actions]);
   return rows;
 }
 
