@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -728,6 +729,26 @@ func TestToken_NeverReachesTheStorageHostOrTheClient(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "test-token") {
 		t.Errorf("metadata contains the token: %s", rec.Body.String())
+	}
+}
+
+// GitHub redirects a download to a storage URL whose query is a signed, short
+// lived credential for a private release.
+func TestDownload_SignedStorageURLStaysOutOfTheLog(t *testing.T) {
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	gh := newFakeGitHub(t, makeRelease(t, spec{tag: tagB}))
+	gh.zipRedirect = "http://127.0.0.1:1/zip?sig=signed-secret"
+	e := newEnv(t, gh, nil)
+
+	wantStatus(t, e.get("/latest"), http.StatusBadGateway)
+	if !strings.Contains(logs.String(), "127.0.0.1:1") {
+		t.Errorf("log does not name the host that failed. Got:\n%s", logs.String())
+	}
+	if strings.Contains(logs.String(), "signed-secret") {
+		t.Errorf("log leaked the signed storage URL. Got:\n%s", logs.String())
 	}
 }
 

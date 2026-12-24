@@ -50,8 +50,9 @@ func (c *fakeClock) Advance(d time.Duration) {
 // assetFixture describes how the fake asset-download endpoint should respond
 // for one named asset.
 type assetFixture struct {
-	status int // defaults to http.StatusOK when zero
-	body   string
+	status   int // defaults to http.StatusOK when zero
+	body     string
+	redirect string // when set, the download redirects to this URL
 }
 
 // releaseFixture describes the fake "latest release" endpoint's response: its
@@ -118,6 +119,10 @@ func newFakeGitHub(t *testing.T, fx releaseFixture) (*httptest.Server, *fakeGitH
 			asset, ok := fx.assets[name]
 			if !ok {
 				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if asset.redirect != "" {
+				http.Redirect(w, r, asset.redirect, http.StatusFound)
 				return
 			}
 			status := asset.status
@@ -720,6 +725,27 @@ func TestGetResume_TokenNeverLeaksInLogs(t *testing.T) {
 				t.Errorf("%s: /status response leaked the token: %s", tc.name, statusRec.Body.String())
 			}
 		})
+	}
+}
+
+// GitHub redirects a download to a storage URL whose query is a signed, short
+// lived credential for a private release.
+func TestGetResume_SignedStorageURLStaysOutOfTheLog(t *testing.T) {
+	server, _ := newFakeGitHub(t, singleAssetRelease("v1", "fullstack.pdf",
+		assetFixture{redirect: "http://127.0.0.1:1/pdf?sig=signed-secret"}))
+	defer server.Close()
+
+	logs := captureLog(t)
+	rec := getResume(t, newTestRouter(New(testCfg(), WithBaseURL(server.URL))), "/api/v1/resume")
+
+	if rec.Code != http.StatusBadGateway {
+		t.Errorf("status = %d, want %d; body: %s", rec.Code, http.StatusBadGateway, rec.Body.String())
+	}
+	if !strings.Contains(logs.String(), "127.0.0.1:1") {
+		t.Errorf("log does not name the host that failed. Got:\n%s", logs.String())
+	}
+	if strings.Contains(logs.String(), "signed-secret") {
+		t.Errorf("log leaked the signed storage URL. Got:\n%s", logs.String())
 	}
 }
 

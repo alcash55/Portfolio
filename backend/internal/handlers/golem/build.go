@@ -401,7 +401,7 @@ func (h *Handler) getAsset(ctx context.Context, client *http.Client, assetURL st
 	}
 	githubapi.SetHeaders(req, githubapi.AcceptBinary, h.cfg.GolemGHToken)
 
-	resp, err := client.Do(req)
+	resp, err := githubapi.Do(client, req)
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %w", err)
 	}

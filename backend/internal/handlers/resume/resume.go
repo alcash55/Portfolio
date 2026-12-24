@@ -397,7 +397,7 @@ func (h *Handler) downloadAsset(ctx context.Context, assetURL string) ([]byte, e
 	}
 	githubapi.SetHeaders(req, githubapi.AcceptBinary, h.cfg.ResumeGHToken)
 
-	resp, err := h.client.Do(req)
+	resp, err := githubapi.Do(h.client, req)
 	if err != nil {
 		return nil, &fetchFailure{stage: stageDownloadAsset, err: fmt.Errorf("request failed: %w", err)}
 	}

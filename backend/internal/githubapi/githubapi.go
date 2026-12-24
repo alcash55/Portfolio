@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 )
 
 // UserAgent identifies this service to GitHub, which rejects requests that
@@ -37,6 +39,17 @@ func SetHeaders(req *http.Request, accept, token string) {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+}
+
+// Do sends a release-asset request. GitHub redirects a download to a storage
+// URL whose query is a signed credential, and the *url.Error from a failed
+// request quotes that URL. Errors reach the logs, so the query is cut off.
+func Do(client *http.Client, req *http.Request) (*http.Response, error) {
+	resp, err := client.Do(req)
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
+		urlErr.URL, _, _ = strings.Cut(urlErr.URL, "?")
+	}
+	return resp, err
 }
 
 // CheckStatus returns nil for a 200 and an error naming the status for
