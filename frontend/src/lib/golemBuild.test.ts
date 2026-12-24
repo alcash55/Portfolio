@@ -58,9 +58,7 @@ describe('serveGolemBuildFile', () => {
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       `${API}/api/v1/golem-miners/builds/${TAG}/WebGL.wasm.unityweb`,
     );
-    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
-      cf: { cacheEverything: true, cacheTtl: 31_536_000 },
-    });
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({ cf: { cacheEverything: true } });
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('application/wasm');
     expect(res.headers.get('Content-Encoding')).toBe('gzip');
@@ -69,6 +67,29 @@ describe('serveGolemBuildFile', () => {
     expect(res.headers.get('Last-Modified')).toBe('Tue, 10 Nov 2026 21:49:05 GMT');
     expect(res.headers.get('Content-Length')).toBe('5');
     expect(await res.text()).toBe('bytes');
+  });
+
+  // cacheTtl applies to every status, so one 404 or 502 from the API would sit at the edge for a
+  // year. cacheTtlByStatus is the documented per-status form, and a negative value means do not cache.
+  it('asks the edge to keep a year of successes and no failures', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('bytes'));
+    await serveGolemBuildFile(`${TAG}/WebGL.wasm.unityweb`, deps(fetchImpl));
+    const cf: unknown = Reflect.get(fetchImpl.mock.calls[0]?.[1] ?? {}, 'cf');
+    const byStatus: unknown = Reflect.get(Object(cf), 'cacheTtlByStatus');
+
+    expect(cf).not.toHaveProperty('cacheTtl');
+    expect(byStatus).toBeTypeOf('object');
+    const ttlFor = (status: number): number | undefined => {
+      for (const [range, ttl] of Object.entries(Object(byStatus))) {
+        const [low = '', high = low] = range.split('-');
+        if (typeof ttl === 'number' && status >= Number(low) && status <= Number(high)) return ttl;
+      }
+      return undefined;
+    };
+    for (const status of [200, 206]) expect(ttlFor(status), `status ${status}`).toBe(31_536_000);
+    for (const status of [301, 302, 304, 400, 403, 404, 410, 429, 500, 502, 503, 504]) {
+      expect(ttlFor(status), `status ${status}`).toBeLessThan(0);
+    }
   });
 
   // Node's Response ignores encodeBody, so this watches the init the Worker hands to the

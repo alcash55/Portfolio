@@ -13,6 +13,8 @@ import {
 // The tag is in every file URL, so a cached copy can never be the wrong build and one year
 // is safe. Only latest.json is short-lived, which is how a new build reaches players.
 const FILE_CACHE_SECONDS = 31_536_000;
+// In cacheTtlByStatus a negative value means Cloudflare does not cache the response at all.
+const NO_EDGE_CACHE = -1;
 
 interface GolemFile {
   contentType: string;
@@ -48,7 +50,7 @@ export function golemBuildFile(splat: string): GolemBuildFile | null {
 
 /** Cloudflare's fetch options. The DOM `RequestInit` type does not know `cf`. */
 interface EdgeRequestInit extends RequestInit {
-  cf?: { cacheEverything: boolean; cacheTtl: number };
+  cf?: { cacheEverything: boolean; cacheTtlByStatus: Record<string, number> };
 }
 
 /** Cloudflare's response option. The DOM `ResponseInit` type does not know `encodeBody`. */
@@ -61,8 +63,14 @@ async function fetchBuildFile(file: GolemBuildFile, deps: GolemDeps): Promise<Re
   // Content-Encoding, because fetch() inflates anything labeled gzip, even with an
   // explicit Accept-Encoding. The encoding is declared by the caller instead.
   // cacheEverything keeps the 51 MB file at the edge so Render sends it about once
-  // per build.
-  const init: EdgeRequestInit = { cf: { cacheEverything: true, cacheTtl: FILE_CACHE_SECONDS } };
+  // per build. cacheTtl would apply to every status and pin a 404 or 502 for a year, so the
+  // year is set for 2xx only and a negative TTL tells Cloudflare not to cache anything else.
+  const init: EdgeRequestInit = {
+    cf: {
+      cacheEverything: true,
+      cacheTtlByStatus: { '200-299': FILE_CACHE_SECONDS, '300-599': NO_EDGE_CACHE },
+    },
+  };
   try {
     return await fetchWithin(deps, {
       url: buildUrl(deps, `/builds/${file.tag}/${file.name}`),
