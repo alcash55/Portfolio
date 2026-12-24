@@ -712,6 +712,25 @@ func TestGetProjects_RejectedTokenIsNotRetriedAndIsLogged(t *testing.T) {
 	}
 }
 
+func TestGetProjects_RateLimitIsNotLoggedAsARejectedToken(t *testing.T) {
+	logs := captureLog(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RateLimit-Remaining", "0")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+
+	cfg := config.Config{ProjectRepos: []string{"Little-Town"}, GHToken: "good-token"}
+	rec := getProjects(t, newTestRouter(New(cfg, WithBaseURL(server.URL))))
+
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("cold cache, rate limited: status = %d, want %d; body: %s", rec.Code, http.StatusBadGateway, rec.Body.String())
+	}
+	if !strings.Contains(logs.String(), "GitHub rate limit reached") || strings.Contains(logs.String(), "rejected the token") {
+		t.Errorf("log should name the rate limit and not the token. Got:\n%s", logs.String())
+	}
+}
+
 // TestGetProjects_Upstream404NotRetried and the 500 case below prove a
 // failed repo costs exactly one upstream call.
 func TestGetProjects_Upstream404NotRetried(t *testing.T) {

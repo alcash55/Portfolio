@@ -175,8 +175,8 @@ func (h *Handler) fetchAll(ctx context.Context) ([]Project, error) {
 }
 
 // fetchRepo fetches and maps a single repo, sending GH_TOKEN if configured.
-// Nothing retries. A 401 or 403 means the token is dead, and the error says
-// so in the log while the cache serves the last good list. The returned
+// Nothing retries. The error tells a rejected token from a rate limit in the
+// log while the cache serves the last good list. The returned
 // error never contains the token, only the HTTP status or a transport error.
 func (h *Handler) fetchRepo(ctx context.Context, name string) (Project, error) {
 	url := fmt.Sprintf("%s/repos/%s/%s", h.baseURL, repoOwner, name)

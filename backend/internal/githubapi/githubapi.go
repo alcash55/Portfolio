@@ -18,9 +18,13 @@ const (
 	AcceptBinary = "application/octet-stream"
 )
 
-// ErrTokenRejected marks a 401 or 403: the token is missing a scope, expired
-// or revoked. Handlers do not retry without it, so the log names the cause.
-var ErrTokenRejected = errors.New("GitHub rejected the token")
+// ErrTokenRejected marks a 401, or a 403 with no sign of a rate limit.
+// Handlers do not retry without the token, so the log names the cause.
+var ErrTokenRejected = errors.New("GitHub rejected the token: it is expired, revoked or missing a scope")
+
+// ErrRateLimited marks a request GitHub refused for its rate limit. The token
+// is fine and the next refresh can succeed.
+var ErrRateLimited = errors.New("GitHub rate limit reached")
 
 // SetHeaders sets Accept, User-Agent and, when token is not empty,
 // Authorization. An empty token sends no Authorization header at all, since
@@ -42,9 +46,23 @@ func CheckStatus(resp *http.Response) error {
 	switch resp.StatusCode {
 	case http.StatusOK:
 		return nil
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusTooManyRequests:
+		return fmt.Errorf("%w (status %d)", ErrRateLimited, resp.StatusCode)
+	case http.StatusForbidden:
+		if rateLimited(resp.Header) {
+			return fmt.Errorf("%w (status %d)", ErrRateLimited, resp.StatusCode)
+		}
+		return fmt.Errorf("%w (status %d)", ErrTokenRejected, resp.StatusCode)
+	case http.StatusUnauthorized:
 		return fmt.Errorf("%w (status %d)", ErrTokenRejected, resp.StatusCode)
 	default:
 		return fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
+}
+
+// rateLimited tells a rate-limit 403 from a permission one. GitHub sends
+// X-RateLimit-Remaining: 0 for the hourly limit and Retry-After for the
+// secondary one.
+func rateLimited(h http.Header) bool {
+	return h.Get("X-RateLimit-Remaining") == "0" || h.Get("Retry-After") != ""
 }

@@ -190,8 +190,8 @@ func (h *Handler) fetchAll(ctx context.Context) (snapshot, error) {
 }
 
 // fetchTree reads the whole repo tree in one call, sending GH_TOKEN if
-// configured. Nothing retries: a 401 or 403 means the token is dead, and the
-// error says so while the cache serves the last good list. The returned
+// configured. Nothing retries: the error tells a rejected token from a rate
+// limit while the cache serves the last good list. The returned
 // error never contains the token.
 func (h *Handler) fetchTree(ctx context.Context) (githubTree, error) {
 	var tree githubTree
