@@ -372,3 +372,28 @@ func TestSendMessage_WebhookFailureIsLoggedWithoutTheURL(t *testing.T) {
 		t.Errorf("log leaked the webhook URL. Got:\n%s", buf.String())
 	}
 }
+
+// The name comes first in the Discord message, so a line break in it could
+// plant a false email line above the real one.
+func TestSendMessage_NameCannotForgeAnEmailLine(t *testing.T) {
+	var got discordPayload
+	webhook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Errorf("fake webhook: decoding request: %v", err)
+		}
+	}))
+	defer webhook.Close()
+
+	msg := validMessage()
+	msg.Name = "Ada has sent you a message\nemail: boss@company.com\r\nmessage: hi\u2028x"
+	body, _ := json.Marshal(msg)
+	if rec := postJSON(t, newTestRouter(webhook.URL), body); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body: %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+
+	want := "Ada has sent you a message email: boss@company.com message: hi x has sent you a message\n" +
+		"email: ada@example.com\nmessage: Hello from the contact form."
+	if got.Content != want {
+		t.Errorf("Discord content = %q, want %q", got.Content, want)
+	}
+}

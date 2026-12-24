@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alcash55/Portfolio/pkg/config"
@@ -91,12 +92,16 @@ func (h *Handler) SendMessage(c *gin.Context) {
 		return
 	}
 
+	// A line break in the name could start a line of its own that reads
+	// "email: someone@else.com" above the sender's real one.
+	name := strings.Join(strings.Fields(msg.Name), " ")
+
 	// Build the Discord payload from the validated fields rather than
 	// forwarding the raw body, so the webhook only ever sees known values.
 	payload, err := json.Marshal(discordPayload{
 		Username: "Portfolio Bot",
 		Content: fmt.Sprintf("%s has sent you a message\nemail: %s\nmessage: %s",
-			msg.Name, msg.Email, msg.Message),
+			name, msg.Email, msg.Message),
 		AllowedMentions: allowedMentions{Parse: []string{}},
 	})
 	if err != nil {
