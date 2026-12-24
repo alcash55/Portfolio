@@ -30,9 +30,10 @@ const (
 )
 
 // Project is the contract shape for a single entry in the "projects" array
-// of GET /api/v1/projects. The json tags are the wire contract the frontend
-// consumes: camelCase, with topics always an array and homepage/language
-// always strings, never null. Changing a tag here breaks the client.
+// of GET /api/v1/projects. The json tags are the wire contract: camelCase,
+// with topics always an array and homepage/language always strings, never
+// null. The site does not call this endpoint today, so a tag change breaks
+// only direct callers.
 type Project struct {
 	Name        string    `json:"name"`
 	Description string    `json:"description"`

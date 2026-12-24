@@ -68,6 +68,15 @@ describe('ContributionGraph', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('treats six quiet months like a failed load, so the page never shows a bright empty grid', async () => {
+    const quiet: ContributionWeek[] = [{ start: '2026-11-08', days: [0, 0, 0, 0, 0, 0, 0] }];
+    render(<ContributionGraph load={() => Promise.resolve(quiet)} />);
+
+    expect(await screen.findByText('GitHub activity did not load.')).toBeInTheDocument();
+    expect(screen.getByTestId('contribution-grid')).toHaveAttribute('data-state', 'failed');
+    expect(screen.queryByText(/contributions on GitHub since/)).not.toBeInTheDocument();
+  });
+
   it('asks the API again when Try again is pressed', async () => {
     const load = vi
       .fn<() => Promise<ContributionWeek[] | null>>()

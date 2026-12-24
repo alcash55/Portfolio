@@ -75,7 +75,7 @@ at compile time.
 | Method | Route              | Body                          | Responses                                                                                              |
 | ------ | ------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/healthz`         | –                              | `200 {"status":"ok"}`                                                                                    |
-| `POST` | `/api/v1/contact`  | `{"name","email","message"}`  | `200` ok · `400` validation · `413` >64 KiB · `429` rate limited · `502` webhook unreachable/rejected     |
+| `POST` | `/api/v1/contact`  | `{"name","email","message","website"}`, where `website` is a honeypot that stays empty | `200` ok · `400` validation · `413` >64 KiB · `429` rate limited · `502` webhook unreachable/rejected     |
 | `GET`  | `/api/v1/projects` | –                              | `200 {"projects":[...],"stale":bool}` · `502` if every configured repo failed to fetch                   |
 | `GET`  | `/api/v1/ci-actions` | –                            | `200 {"actions":[{"name","description"}],"treeSha":"...","stale":bool}` · `502` if the repo tree could not be read and nothing is cached |
 | `GET`  | `/api/v1/contributions` | –                         | `200 {"weeks":[{"start","days"}],"stale":bool}` · `502` no `GH_TOKEN`, or GitHub failed and nothing is cached |
