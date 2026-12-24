@@ -24,11 +24,11 @@ export const EXPERIENCE: readonly ExperienceSpec[] = [
     reverse: true,
     more: [
       'Built the Portfolio Credit Analysis micro-frontend and its Go API from a Storybook spec, including ISO-specific bid-curve calculations.',
-      'Built the FTR mapping page and its Go API on existing Snowflake models, so traders manage mappings themselves instead of asking engineers.',
+      'Built the FTR mapping page and its Go API on existing Snowflake models, so traders manage their own mappings.',
       'Stored versioned Go and Python function artifacts in MinIO for the team migration to a custom Kubernetes function-as-a-service system.',
       'Added OpenAPI 3.x support to the submission APIs and built a docs pipeline that syncs their specs into the internal developer portal.',
-      'Rebuilt the shared navigation, footer and admin UI in TypeScript and shadcn/ui, and migrated solea.energy from SharePoint to React and Vite with static site generation.',
-      'Shipped features for the React-based v3 Excel trade submission add-in, on a platform serving an estimated 25+ traders.',
+      'Rebuilt the shared navigation, footer and admin UI in shadcn/ui, and moved solea.energy from SharePoint to a static React and Vite site.',
+      'Shipped features for the React-based v3 Excel trade submission add-in, on a platform for an estimated 25+ traders.',
     ],
     stack: 'Go, TypeScript, React, Tailwind CSS, Snowflake, Grafana',
     fig: {
