@@ -311,6 +311,7 @@ bun run preview      # serve the production build locally
 bun run lint         # ESLint
 bun run typecheck    # tsc --noEmit
 bun run format       # Prettier
+bun run format:check # fails on any unformatted file; CI runs it
 ```
 
 Tests:

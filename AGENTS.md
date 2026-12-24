@@ -12,7 +12,7 @@ Alex's portfolio. `frontend/` is a TanStack Start app on Cloudflare Workers, `ba
 
 Bun runs everything in `frontend/`. Read the lockfile before assuming a package manager in any other repo.
 
-- `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build`: the four CI gates.
+- `bun run lint`, `bun run format:check`, `bun run typecheck`, `bun run test`, `bun run build`: the CI gates. `bun run format` fixes what the format check flags.
 - `bun run test:e2e` builds the production bundle and serves it through the Workers runtime. It runs the main Playwright config, then `playwright.analytics.config.ts`.
 - Backend: `go vet ./...`, `go test ./... -race`, `go build ./...` from `backend/`.
 
