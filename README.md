@@ -438,10 +438,6 @@ Rolling back:
   one of the 30 newest published releases. The API holds the default build and one other, loads a
   second non-default build at most once a minute, and answers `429` after that.
 
-`scripts/publish-golem-build.sh` is the old manual path and is no longer used. It stays until the
-first build has reached production through the API, then it can be deleted along with the
-`golem-miners-webgl-latest` release.
-
 ### Backend on Render
 
 `render.yaml` at the repo root is a [Blueprint](https://render.com/docs/blueprint-spec).
