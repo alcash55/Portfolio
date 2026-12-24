@@ -7,10 +7,9 @@ import {
   formatCompleted,
   formatDuration,
   type Certificate,
+  type Photo,
 } from '~/content/people';
 import { PhotoCarousel } from './PhotoCarousel';
-
-const totalMinutes = CERTIFICATES.reduce((sum, cert) => sum + cert.minutes, 0);
 
 /** "22 hr 15 min" reads as a duration but not as a headline number, so the lead says it in words. */
 function totalLabel(minutes: number): string {
@@ -19,16 +18,28 @@ function totalLabel(minutes: number): string {
   return rest === 0 ? `${hours} hours` : `${hours} hours and ${rest} minutes`;
 }
 
-const slides = CERTIFICATES.map((cert) => ({
-  src: cert.src,
-  width: cert.width,
-  height: cert.height,
-  alt: `Master.dev certificate of completion for ${cert.title}, completed ${formatCompleted(cert.completed)}.`,
-  caption: `${cert.title}, completed ${formatCompleted(cert.completed)}.`,
-}));
+function slidesOf(certificates: readonly Certificate[]): Photo[] {
+  return certificates.flatMap(({ image, title, completed }) =>
+    image
+      ? [
+          {
+            ...image,
+            alt: `Master.dev certificate of completion for ${title}, completed ${formatCompleted(completed)}.`,
+            caption: `${title}, completed ${formatCompleted(completed)}.`,
+          },
+        ]
+      : [],
+  );
+}
 
 /** Chapter 12: the Master.dev certificates, as text rows and a strip of the originals. */
-export function Certificates(): ReactElement {
+export function Certificates({
+  certificates = CERTIFICATES,
+}: {
+  certificates?: readonly Certificate[];
+}): ReactElement {
+  const slides = slidesOf(certificates);
+  const totalMinutes = certificates.reduce((sum, cert) => sum + cert.minutes, 0);
   return (
     <Chapter
       id={CHAPTER.id}
@@ -37,13 +48,15 @@ export function Certificates(): ReactElement {
       overline={CHAPTER.overline}
       heading={CHAPTER.heading}
       figure={
-        <PhotoCarousel
-          fig={CHAPTER.fig}
-          label={CHAPTER.carouselLabel}
-          photos={slides}
-          noun="certificate"
-          fit="natural"
-        />
+        slides.length > 0 ? (
+          <PhotoCarousel
+            fig={CHAPTER.fig}
+            label={CHAPTER.carouselLabel}
+            photos={slides}
+            noun="certificate"
+            fit="natural"
+          />
+        ) : null
       }
     >
       <p>
@@ -51,7 +64,7 @@ export function Certificates(): ReactElement {
         {totalLabel(totalMinutes)}.
       </p>
       <ul className="mt-[8px] grid">
-        {CERTIFICATES.map((cert) => (
+        {certificates.map((cert) => (
           <CertificateRow key={cert.slug} cert={cert} />
         ))}
       </ul>
@@ -62,10 +75,14 @@ export function Certificates(): ReactElement {
 function CertificateRow({ cert }: { cert: Certificate }) {
   return (
     <li className="flex flex-wrap items-baseline gap-x-[14px]">
-      <a className={TEXT_LINK} href={cert.src} target="_blank" rel="noopener noreferrer">
-        {cert.title}
-        <span className="sr"> (certificate image, opens in a new tab)</span>
-      </a>
+      {cert.image ? (
+        <a className={TEXT_LINK} href={cert.image.src} target="_blank" rel="noopener noreferrer">
+          {cert.title}
+          <span className="sr"> (certificate image, opens in a new tab)</span>
+        </a>
+      ) : (
+        <span>{cert.title}</span>
+      )}
       <small className={NOTE}>
         {cert.teacher}, {formatDuration(cert.minutes)},{' '}
         <time dateTime={cert.completed}>{formatCompleted(cert.completed)}</time>

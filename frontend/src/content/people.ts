@@ -3,7 +3,14 @@
 
 import type { Certificate, ExperienceSpec, Photo } from './peopleTypes';
 
-export type { Certificate, ExperienceSpec, ExperienceWriteUp, FigSpec, Photo } from './peopleTypes';
+export type {
+  Certificate,
+  CertificateImage,
+  ExperienceSpec,
+  ExperienceWriteUp,
+  FigSpec,
+  Photo,
+} from './peopleTypes';
 
 export const EXPERIENCE: readonly ExperienceSpec[] = [
   {
@@ -125,7 +132,7 @@ export const EDUCATION = {
   photos: readonly Photo[];
 };
 
-const CERT_IMAGE = { width: 1400, height: 991 } as const;
+const CERT_SIZE = { width: 1400, height: 991 } as const;
 
 /** Master.dev certificates of completion, newest first. The images are the certificates as issued. */
 export const CERTIFICATES: readonly Certificate[] = [
@@ -135,8 +142,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Maximiliano Firtman',
     minutes: 7 * 60 + 57,
     completed: '2026-11-03',
-    src: '/images/certificates/basics-of-go.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/basics-of-go.webp', ...CERT_SIZE },
   },
   {
     slug: 'full-stack-fundamentals-v3',
@@ -144,8 +150,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Jem Young',
     minutes: 8 * 60 + 12,
     completed: '2026-10-19',
-    src: '/images/certificates/full-stack-fundamentals-v3.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/full-stack-fundamentals-v3.webp', ...CERT_SIZE },
   },
   {
     slug: 'claude-code',
@@ -153,8 +158,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Lydia Hallie',
     minutes: 60 + 56,
     completed: '2026-10-06',
-    src: '/images/certificates/claude-code.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/claude-code.webp', ...CERT_SIZE },
   },
   {
     slug: 'vite',
@@ -162,8 +166,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Steve Kinney',
     minutes: 4 * 60 + 10,
     completed: '2026-10-03',
-    src: '/images/certificates/vite.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/vite.webp', ...CERT_SIZE },
   },
 ];
 

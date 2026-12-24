@@ -50,6 +50,13 @@ export interface Photo {
   readonly caption: string;
 }
 
+/** The certificate as issued, hosted with the site. */
+export interface CertificateImage {
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface Certificate {
   readonly slug: string;
   readonly title: string;
@@ -58,7 +65,6 @@ export interface Certificate {
   readonly minutes: number;
   /** ISO date, shown as written on the certificate. */
   readonly completed: string;
-  readonly src: string;
-  readonly width: number;
-  readonly height: number;
+  /** Absent until the certificate is in hand. The row then shows no link and no slide. */
+  readonly image?: CertificateImage;
 }
