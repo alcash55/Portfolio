@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import type { Page, Request } from '@playwright/test';
+import type { Page, Request, Route } from '@playwright/test';
 import { fillForm, ok, send, stubContact } from '../contactStub';
 import { expect, test } from '../fixtures';
 import { IDLE_TIMEOUT_PAST_MS, watchForSdk } from '../watchForSdk';
@@ -421,4 +421,37 @@ test.describe('traffic type', () => {
     await expect.poll(() => pageviewUrls(events), { timeout: 15_000 }).toHaveLength(1);
     expect(trafficTypes(events)).toEqual(['visitor']);
   });
+});
+
+test.describe('analytics the visitor blocks', () => {
+  // A tracker blocker, Firefox tracking protection, or a response with no CORS header all end
+  // the same way for the page: the SDK's fetch rejects. None of it may reach the visitor.
+  const BLOCKS = {
+    'a blocker cancels every PostHog request': (route: Route) => route.abort('blockedbyclient'),
+    // Scripts load without CORS, so only the fetch and XHR calls lack the header here.
+    'PostHog answers without a CORS header': (route: Route) =>
+      route.request().resourceType() === 'script'
+        ? route.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
+        : route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":1}' }),
+  };
+
+  for (const [name, handle] of Object.entries(BLOCKS)) {
+    test(`the page keeps working when ${name}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.route('**/*.posthog.com/**', handle);
+
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // Past the 4 second idle timeout, so the SDK has started and failed by now.
+      await page.waitForTimeout(6000);
+      await page
+        .getByRole('link', { name: /^Read the write-up/ })
+        .first()
+        .click();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+      expect(errors).toEqual([]);
+    });
+  }
 });
