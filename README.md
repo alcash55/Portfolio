@@ -13,10 +13,14 @@ The public address is set in one place, the `VITE_SITE_ORIGIN` build variable (s
 ```
 frontend/   TanStack Start app, built with Vite and deployed to Cloudflare Workers
 backend/    Go + Gin API: contact form, plus GitHub repo, resume and Golem build proxies
-scripts/    Legacy tooling: manual Golem build publishing
+docs/       Architecture decisions and the frontend's API needs
 ```
 
 ## Architecture
+
+The choices behind this shape, and the constraint behind each, are in
+[docs/architecture.md](docs/architecture.md). What each page needs from the API is in
+[docs/api-gaps.md](docs/api-gaps.md).
 
 ### Frontend
 
