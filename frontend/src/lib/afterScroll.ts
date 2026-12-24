@@ -6,7 +6,10 @@ export const SCROLL_END_FALLBACK_MS = 1_000;
  * Runs `fn` once the page's current scroll ends, or after the fallback, whichever comes
  * first. Returns a cancel function.
  */
-export function afterScrollEnds(fn: () => void, fallbackMs: number = SCROLL_END_FALLBACK_MS): () => void {
+export function afterScrollEnds(
+  fn: () => void,
+  fallbackMs: number = SCROLL_END_FALLBACK_MS,
+): () => void {
   let done = false;
   const finish = () => {
     if (done) return;
