@@ -121,7 +121,8 @@ type loadCall struct {
 // store keeps at most two builds on disk: current, the one the default route
 // serves (and the fallback when a newer release fails verification), and
 // other, which holds the build the default route just moved off, or the last
-// build someone asked for by tag. Two bounds the disk use on a free instance.
+// build someone asked for by tag. Two bounds the disk use on a free instance;
+// a load in progress adds its own files until it is installed or fails.
 type store struct {
 	now func() time.Time
 
@@ -134,6 +135,11 @@ type store struct {
 	loading       map[string]*loadCall
 	failed        map[string]failure
 	lastOtherLoad time.Time
+
+	// Each default load takes the next number when it starts, so one that
+	// finishes late can tell that a newer default is already serving.
+	defaultLoads uint64
+	currentLoad  uint64
 }
 
 func newStore() *store {
@@ -210,15 +216,12 @@ func (s *store) get(rel ghRelease, isDefault bool, load func(ghRelease) (*build,
 
 	call := &loadCall{done: make(chan struct{})}
 	s.loading[tag] = call
-	// This load replaces the other slot on success, so free its disk first.
-	// A file handle already open for a download in flight stays valid.
-	evicted := s.other
-	s.other = nil
-	s.mu.Unlock()
-
-	if evicted != nil {
-		_ = os.RemoveAll(evicted.dir)
+	var loadNumber uint64
+	if isDefault {
+		s.defaultLoads++
+		loadNumber = s.defaultLoads
 	}
+	s.mu.Unlock()
 
 	b, err := load(rel)
 
@@ -228,18 +231,35 @@ func (s *store) get(rel ghRelease, isDefault bool, load func(ghRelease) (*build,
 		s.failed[tag] = failure{err: err, at: s.now()}
 	} else {
 		delete(s.failed, tag)
-		if isDefault {
-			s.other = s.current
-			s.current = b
-		} else {
-			s.other = b
-		}
+		s.installLocked(b, loadNumber)
 	}
 	call.b, call.err = b, err
 	s.mu.Unlock()
 	close(call.done)
 
 	return b, err
+}
+
+// installLocked puts a verified build in its slot and deletes the build it
+// pushes out. loadNumber is 0 for a build asked for by tag. The old build goes
+// only now, so a load that fails costs nothing but a third build's disk while
+// it runs. Deleting under the lock stops a new load of the evicted tag from
+// renaming its directory into place just before the delete. A file handle
+// already open for a download in flight stays valid.
+func (s *store) installLocked(b *build, loadNumber uint64) {
+	displaced := b
+	if loadNumber > s.currentLoad {
+		displaced = s.current
+		s.current = b
+		s.currentLoad = loadNumber
+	}
+	if displaced == nil {
+		return
+	}
+	if s.other != nil {
+		_ = os.RemoveAll(s.other.dir)
+	}
+	s.other = displaced
 }
 
 // loadBuild downloads rel's zip, checks it against every checksum the release
