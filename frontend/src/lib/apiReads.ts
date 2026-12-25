@@ -22,6 +22,8 @@ export const API_KEYS = {
  *   on to its failed state, and so does this.
  * - `staleTime` is forever for an answer, so mounting the page again asks nothing. It is zero
  *   for `null`, so the next mount asks once more, when the API may have woken.
+ * - `gcTime` is forever too. The default drops an unused answer after five minutes, so a
+ *   visitor who read a write-up for longer would ask again on the way back.
  *
  * Nothing here runs on the server. A server render never starts a query, which keeps the
  * first byte of every page off the cold-start wait.
@@ -38,5 +40,6 @@ export function apiRead<T>(
     refetchOnReconnect: false,
     networkMode: 'always',
     staleTime: (query) => (query.state.data == null ? 0 : Infinity),
+    gcTime: Infinity,
   };
 }

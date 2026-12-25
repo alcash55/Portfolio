@@ -1,4 +1,4 @@
-import { expect, test, VIEWPORTS } from './fixtures';
+import { expect, sidewaysOverflow, test, VIEWPORTS } from './fixtures';
 import { CHAPTER_COUNT, PROJECT_CHAPTERS } from '../src/content/home';
 
 test.describe('home, server HTML', () => {
@@ -172,9 +172,7 @@ test.describe('home, narrow screens', () => {
     test(`does not scroll sideways at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
+      const overflow = await sidewaysOverflow(page);
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }

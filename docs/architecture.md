@@ -68,6 +68,8 @@ would send more requests or repeat a slow failure against an API that sleeps:
 - `staleTime` is infinite for an answer and zero for `null`. A second visit to the home page in
   the same session asks nothing. After a failure the next mount asks once more, because the API
   may have woken.
+- `gcTime: Infinity`. The default drops an unused answer after five minutes, so a visitor who
+  read a write-up for longer would ask again on the way back.
 
 A server render never starts a query, so the first byte still does not wait on the API. The
 client renders the same loading state the server sent, then the query starts after hydration.

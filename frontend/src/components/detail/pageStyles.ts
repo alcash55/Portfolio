@@ -17,8 +17,8 @@ export type PillVariant = 'primary' | 'secondary';
 // The transition has two durations, which Tailwind's single duration utility cannot express.
 const PILL_BASE = [
   'inline-flex min-h-12 items-center justify-center gap-[8px]',
-  'rounded-full border-[1.5px] px-[24px] py-[12px] min-[768px]:py-0',
-  'text-center text-base leading-[1.2] font-medium min-[768px]:whitespace-nowrap',
+  'rounded-full border-[1.5px] px-[24px] py-[12px] min-[900px]:py-0',
+  'text-center text-base leading-[1.2] font-medium min-[900px]:whitespace-nowrap',
   'cursor-pointer active:translate-y-px',
   '[transition:background-color_var(--duration-press)_linear,transform_var(--duration-lift)_var(--ease-lift)]',
 ].join(' ');

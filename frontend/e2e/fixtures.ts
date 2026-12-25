@@ -73,6 +73,17 @@ export async function nextFrames(page: Page): Promise<void> {
   );
 }
 
+/**
+ * How many px the page scrolls sideways. Measured against the body, not
+ * `documentElement.clientWidth`: with `scrollbar-gutter: stable` that width includes the
+ * reserved gutter, so it hides an overflow of up to 15px.
+ */
+export async function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.body.getBoundingClientRect().width,
+  );
+}
+
 /** Resolves once the page's scroll position has held still for ten frames in a row. */
 export async function scrollSettled(page: Page): Promise<void> {
   await page.evaluate(

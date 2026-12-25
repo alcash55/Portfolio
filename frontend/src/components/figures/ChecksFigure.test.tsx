@@ -193,6 +193,25 @@ describe('ChecksFigure', () => {
       expect(load).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the answer for a visitor who comes back after more than five minutes', async () => {
+      placeFigureAt(2000);
+      const load = vi.fn(() => Promise.resolve(FROM_API));
+      const client = newTestClient();
+      const first = renderWithQuery(<ChecksFigure loadActions={load} />, client);
+      await screen.findByText('2 of 2 passed');
+      vi.useFakeTimers();
+      try {
+        first.unmount();
+        vi.advanceTimersByTime(6 * 60 * 1000);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      renderWithQuery(<ChecksFigure loadActions={load} />, client);
+      await screen.findByText('2 of 2 passed');
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
     it('does not ask again when the tab regains focus or the network returns after an empty answer', async () => {
       // An empty answer is stale at once, so only the refetch options keep this from asking again.
       placeFigureAt(2000);
