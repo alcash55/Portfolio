@@ -22,10 +22,7 @@ func main() {
 		log.Fatalf("config: %v", err)
 	}
 
-	srv := &http.Server{
-		Addr:    fmt.Sprintf(":%d", cfg.Port),
-		Handler: routes.New(cfg).Handler(),
-	}
+	srv := newServer(cfg.Port, routes.New(cfg).Handler())
 
 	go func() {
 		// service connections
@@ -36,6 +33,22 @@ func main() {
 
 	waitForInterrupt()
 	shutdown(srv)
+}
+
+// newServer builds the HTTP server. The zero http.Server has no timeouts, so
+// one client that opens a connection and sends headers a byte at a time holds
+// a goroutine and a file descriptor for as long as it likes.
+func newServer(port int, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              fmt.Sprintf(":%d", port),
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// No WriteTimeout: it covers the whole response, and the Golem
+		// route streams a file of about 51 MB that a slow link needs longer
+		// than any short limit to finish.
+	}
 }
 
 // waitForInterrupt blocks until the process is asked to stop.
