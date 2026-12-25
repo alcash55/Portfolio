@@ -128,7 +128,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          # Reads the exact toolchain version from go.mod (currently 1.26.5)
+          # Reads the exact toolchain version from go.mod (currently 1.26.12)
           # so this stays in sync automatically instead of drifting from a
           # hardcoded version string.
           go-version-file: backend/go.mod

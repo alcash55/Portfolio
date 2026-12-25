@@ -1,5 +1,5 @@
 # Pinned toolchain so the build does not depend on the host's Go version.
-FROM golang:1.26-alpine AS build
+FROM golang:1.26.12-alpine AS build
 
 WORKDIR /src
 
