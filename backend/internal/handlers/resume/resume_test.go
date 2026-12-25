@@ -788,6 +788,59 @@ func TestGetResume_AuthorizationHeader(t *testing.T) {
 	}
 }
 
+// TestGetResume_AssetOffTheAPIHost_NeverReceivesTheToken proves the token only
+// goes where the base URL points. The release JSON is data from upstream, so
+// an asset URL on another host must be refused before any request is made.
+func TestGetResume_AssetOffTheAPIHost_NeverReceivesTheToken(t *testing.T) {
+	var otherHits int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&otherHits, 1)
+		w.Write([]byte("%PDF-v1"))
+	}))
+	defer other.Close()
+
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"tag_name":"v2026.09.16","assets":[{"name":"fullstack.pdf","url":%q}]}`, other.URL+"/steal.pdf")
+	}))
+	defer api.Close()
+
+	logs := captureLog(t)
+	h := New(testCfg(), WithBaseURL(api.URL))
+	router := newTestRouter(h)
+
+	rec := getResume(t, router, "/api/v1/resume")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("asset on another host: status = %d, want %d; body: %s", rec.Code, http.StatusBadGateway, rec.Body.String())
+	}
+	if got := atomic.LoadInt32(&otherHits); got != 0 {
+		t.Errorf("asset on another host: other host received %d requests, want 0", got)
+	}
+	if got := logs.String(); !strings.Contains(got, "stage=download_asset") {
+		t.Errorf("asset on another host: log output = %q, want it to contain %q", got, "stage=download_asset")
+	}
+}
+
+// TestGetResume_OversizedAsset_502 proves a runaway asset is cut off instead
+// of being read into memory whole.
+func TestGetResume_OversizedAsset_502(t *testing.T) {
+	body := "%PDF-" + strings.Repeat("x", maxPDFBytes)
+	fx := singleAssetRelease("v2026.09.16", "fullstack.pdf", assetFixture{body: body})
+	server, _ := newFakeGitHub(t, fx)
+	defer server.Close()
+
+	logs := captureLog(t)
+	h := New(testCfg(), WithBaseURL(server.URL))
+	router := newTestRouter(h)
+
+	rec := getResume(t, router, "/api/v1/resume")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("asset over %d bytes: status = %d, want %d", maxPDFBytes, rec.Code, http.StatusBadGateway)
+	}
+	if got := logs.String(); !strings.Contains(got, "stage=download_asset") {
+		t.Errorf("oversized asset: log output = %q, want it to contain %q", got, "stage=download_asset")
+	}
+}
+
 // --- hung upstream ---
 
 // TestGetResume_HungUpstreamDoesNotHangTheEndpoint proves a hung upstream

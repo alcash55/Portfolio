@@ -17,6 +17,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alcash55/Portfolio/internal/githubapi"
@@ -379,6 +380,10 @@ func (h *Handler) fetchLatestRelease(ctx context.Context) (ghRelease, error) {
 // pdfMagic is the byte sequence every PDF file starts with.
 const pdfMagic = "%PDF-"
 
+// maxPDFBytes caps one asset read. A resume is well under 1 MiB, so this only
+// stops a wrong or runaway asset from being buffered whole in memory.
+const maxPDFBytes = 10 << 20
+
 // downloadAsset fetches one release asset's raw bytes from its API URL and
 // verifies the result is actually a PDF.
 //
@@ -391,6 +396,12 @@ const pdfMagic = "%PDF-"
 // a PDF" costs one prefix comparison and catches this class of bug outright
 // rather than trusting the status code alone.
 func (h *Handler) downloadAsset(ctx context.Context, assetURL string) ([]byte, error) {
+	// The asset URL comes from the release JSON, and the request below carries
+	// the token, so it may only go to the API host. Go drops Authorization
+	// when GitHub redirects to its storage host.
+	if !strings.HasPrefix(assetURL, h.baseURL+"/") {
+		return nil, &fetchFailure{stage: stageDownloadAsset, err: errors.New("asset URL is not on the GitHub API host")}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, assetURL, nil)
 	if err != nil {
 		return nil, &fetchFailure{stage: stageDownloadAsset, err: fmt.Errorf("building request: %w", err)}
@@ -411,9 +422,12 @@ func (h *Handler) downloadAsset(ctx context.Context, assetURL string) ([]byte, e
 		}
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPDFBytes+1))
 	if err != nil {
 		return nil, &fetchFailure{stage: stageDownloadAsset, err: fmt.Errorf("reading response: %w", err)}
+	}
+	if len(body) > maxPDFBytes {
+		return nil, &fetchFailure{stage: stageDownloadAsset, err: fmt.Errorf("asset is larger than %d bytes", maxPDFBytes)}
 	}
 	if !bytes.HasPrefix(body, []byte(pdfMagic)) {
 		return nil, &fetchFailure{
