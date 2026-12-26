@@ -103,11 +103,11 @@ export const PROJECT_CHAPTERS: readonly ProjectChapterSpec[] = [
     paragraphs: [
       {
         kind: 'body',
-        text: 'An automation pipeline that turns YouTube and Twitch clips into captioned, upload-ready YouTube Shorts. One command runs every step, from fetching clips to uploading.',
+        text: 'An automation pipeline that turns Twitch clips into captioned YouTube Shorts. One command runs every step, from finding clips to publishing them.',
       },
       {
         kind: 'proof',
-        text: 'One command turns a YouTube or Twitch clip into a captioned, upload-ready Short. 387 tests pass.',
+        text: 'It runs every day on a schedule. The caption detector scored 31 of 31 real clips right.',
       },
     ],
     links: [
