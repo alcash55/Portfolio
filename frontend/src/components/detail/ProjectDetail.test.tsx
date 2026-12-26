@@ -85,14 +85,21 @@ describe('ProjectDetail header', () => {
 });
 
 describe('ProjectDetail body', () => {
-  it('draws the architecture diagram under an Architecture heading', async () => {
+  it('draws the Clipper run in place of a static diagram', async () => {
     await renderDetail('clipper');
+    const figure = await screen.findByRole('figure', { name: 'Architecture' });
+    expect(within(figure).getByRole('group', { name: 'Route' })).toBeInTheDocument();
+    expect(within(figure).queryByRole('img')).toBeNull();
+  });
+
+  it('draws the architecture diagram under an Architecture heading', async () => {
+    await renderDetail('golem-miners');
     const section = (
       await screen.findByRole('heading', { level: 2, name: 'Architecture' })
     ).closest('section');
     if (!section) throw new Error('Architecture heading is not inside a section');
     expect(
-      within(section).getByRole('img', { name: /Architecture diagram of Clipper/ }),
+      within(section).getByRole('img', { name: /Architecture diagram of Golem Miners/ }),
     ).toBeInTheDocument();
     expect(section).toHaveAccessibleName('Architecture');
   });
@@ -150,9 +157,8 @@ describe('ProjectDetail body', () => {
     const items = within(
       within(defined(heading.closest('section'), 'stats section')).getByRole('list'),
     ).getAllByRole('listitem');
-    expect(items.map((li) => li.firstElementChild?.textContent)).toEqual(['3.0', '387', '8 of 8']);
-    expect(items[1]).toHaveTextContent(/387.*tests pass\./);
-    expect(items[2]).toHaveTextContent(/real clips/);
+    expect(items.map((li) => li.firstElementChild?.textContent)).toEqual(['3.0', '31 of 31']);
+    expect(items[1]).toHaveTextContent(/real clips/);
   });
 
   it('renders code spans inside a stat label', async () => {

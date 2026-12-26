@@ -45,14 +45,19 @@ export function cssVars(vars: Readonly<Record<`--${string}`, string | number>>):
  * True while the element is at least `threshold` visible. Like `useSeenInView`
  * it stays false on the server, on first render, under reduced motion and
  * without IntersectionObserver. Unlike it, it goes false again on leaving, so
- * the animation it drives replays on the next visit.
+ * the animation it drives replays on the next visit. A figure with a play button passes
+ * `evenWithReducedMotion`, since there the visitor may ask for the motion.
  */
-export function useInView<T extends Element>(threshold: number): [RefObject<T | null>, boolean] {
+export function useInView<T extends Element>(
+  threshold: number,
+  { evenWithReducedMotion = false }: { evenWithReducedMotion?: boolean } = {},
+): [RefObject<T | null>, boolean] {
   const ref = useRef<T | null>(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {
     const el = ref.current;
-    if (!el || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    if (prefersReducedMotion() && !evenWithReducedMotion) return;
     const observer = new IntersectionObserver(
       (entries) => {
         const last = entries.at(-1);
@@ -62,6 +67,6 @@ export function useInView<T extends Element>(threshold: number): [RefObject<T | 
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [threshold]);
+  }, [threshold, evenWithReducedMotion]);
   return [ref, inView];
 }

@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Diagram } from '../figures';
+import { Diagram, RunFigure } from '../figures';
 import { DETAILS, nextAfter, type DetailSlug } from '~/content/projects';
 import { homeAnchor } from '~/lib/homeAnchor';
 import { Breadcrumb } from './Breadcrumb';
@@ -33,12 +33,16 @@ export function ProjectDetail({ slug, form }: ProjectDetailProps): ReactElement 
 
         <section className={SECTION} aria-labelledby="h-ad">
           <div className={PANEL}>
-            <Diagram
-              name={detail.name}
-              diagram={detail.diagram}
-              title="Architecture"
-              titleId="h-ad"
-            />
+            {detail.run ? (
+              <RunFigure run={detail.run} title="Architecture" titleId="h-ad" />
+            ) : (
+              <Diagram
+                name={detail.name}
+                diagram={detail.diagram}
+                title="Architecture"
+                titleId="h-ad"
+              />
+            )}
           </div>
         </section>
 

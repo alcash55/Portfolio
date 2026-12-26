@@ -47,6 +47,44 @@ export interface Diagram {
   readonly alt: string;
 }
 
+// ---------- Run diagram ----------
+
+/** One step of an automated run, drawn as a station on a line. */
+export interface RunStep {
+  readonly id: string;
+  readonly name: string;
+  /** What does the work, in a few words. Always shown. */
+  readonly tools: string;
+  /** One sentence, shown while the dot is on this step. */
+  readonly says: string;
+  /** The rest of the description, shown when the step is open. */
+  readonly more: string;
+}
+
+export interface RunPhase {
+  readonly name: string;
+  readonly steps: readonly RunStep[];
+}
+
+/** One way through the steps. */
+export interface RunRoute {
+  readonly id: string;
+  readonly label: string;
+  readonly note: string;
+  /** Ids of the steps this route passes over. */
+  readonly skips: readonly string[];
+  /** Sentences that replace a step's own on this route, by step id. */
+  readonly says: Readonly<Record<string, string>>;
+}
+
+export interface RunDiagram {
+  readonly phases: readonly RunPhase[];
+  /** The first route is the one shown before anyone picks. */
+  readonly routes: readonly RunRoute[];
+  /** The text version: every step and route, in sentences. */
+  readonly alt: string;
+}
+
 // ---------- Page ----------
 
 export interface ExternalLink {
@@ -56,7 +94,7 @@ export interface ExternalLink {
   readonly desktopOnly?: boolean;
 }
 
-/** One measured number. Read aloud, the figure and label make a sentence: "387 tests pass." */
+/** One measured number. Read aloud, the figure and label make a sentence: "888 tests pass." */
 export interface Stat {
   readonly figure: string;
   /** Backticks mark code. */
@@ -84,7 +122,7 @@ export type Media =
     }
   | { readonly kind: 'gallery'; readonly slides: readonly [GallerySlide, ...GallerySlide[]] };
 
-export interface Detail {
+interface DetailBase {
   readonly slug: DetailSlug;
   readonly kind: 'project' | 'experience';
   readonly name: string;
@@ -96,12 +134,18 @@ export interface Detail {
   readonly notice?: string;
   readonly playNote?: string;
   readonly media: Media;
-  readonly diagram: Diagram;
   /** Paragraphs for "What I built". Backticks mark code. */
   readonly built: readonly string[];
   /** The numbers that no other part of the page says. A page with none leaves this out. */
   readonly stats?: readonly Stat[];
 }
+
+/** A page draws its architecture one way: a static diagram, or a run that plays. */
+export type Detail = DetailBase &
+  (
+    | { readonly diagram: Diagram; readonly run?: undefined }
+    | { readonly run: RunDiagram; readonly diagram?: undefined }
+  );
 
 /** A point in the diagram's own units. */
 export interface HomePoint {

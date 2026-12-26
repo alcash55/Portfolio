@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DETAIL_SLUGS,
-  DETAILS,
   HOME_DIAGRAM_KEYS,
   HOME_DIAGRAMS,
   type Diagram,
   type HomeDiagram,
 } from '~/content/projects';
+import { DIAGRAM_SLUGS, diagramOf } from '~/test/diagramOf';
 import { detailDiagramProblems } from './detailDiagramProblems';
 import { homeDiagramProblems } from './homeDiagramProblems';
 
@@ -14,14 +13,14 @@ const HOME_KEYS = HOME_DIAGRAM_KEYS;
 
 describe('every diagram that renders', () => {
   it('covers each detail page and each home chapter diagram', () => {
-    expect(DETAIL_SLUGS.length).toBeGreaterThan(0);
+    expect(DIAGRAM_SLUGS.length).toBeGreaterThan(0);
     expect(HOME_KEYS).toEqual(['solea', 'ncr-voyix', 'ncr-store-health']);
   });
 
-  it.each(DETAIL_SLUGS)(
+  it.each(DIAGRAM_SLUGS)(
     '%s: nodes do not overlap, labels fit, every edge starts and ends on a node',
     (slug) => {
-      expect(detailDiagramProblems(slug, DETAILS[slug].diagram)).toEqual([]);
+      expect(detailDiagramProblems(slug, diagramOf(slug))).toEqual([]);
     },
   );
 
@@ -83,7 +82,7 @@ describe('the geometry checks catch a broken drawing', () => {
   });
 
   it('flags two detail nodes that overlap, and a detail label that does not fit', () => {
-    const base = DETAILS['portfolio-website'].diagram;
+    const base = diagramOf('portfolio-website');
     const [a, b, ...rest] = base.nodes;
     if (!a || !b) throw new Error('portfolio-website needs two nodes');
     const overlapping: Diagram = {

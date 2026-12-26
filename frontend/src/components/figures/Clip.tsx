@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { useHydrated } from '~/components/shell/useHydrated';
 import { FOCUS_RING } from './figureStyles';
+import { PlaybackIcon } from './PlaybackIcon';
 import { useClip } from './useClip';
 
 // The window frame around a clip rounds and clips the corners, so the box needs no radius.
@@ -68,29 +69,9 @@ export function Clip({
           aria-label={playing ? 'Pause video' : 'Play video'}
           onClick={toggle}
         >
-          {playing ? <PauseIcon /> : <PlayIcon />}
+          <PlaybackIcon playing={playing} />
         </button>
       ) : null}
     </div>
-  );
-}
-
-function PlayIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <path
-        d="M5 3.2v11.6a.8.8 0 0 0 1.2.7l9-5.8a.8.8 0 0 0 0-1.4l-9-5.8A.8.8 0 0 0 5 3.2z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
-function PauseIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <rect x="4" y="3" width="3.5" height="12" rx="1" fill="currentColor" />
-      <rect x="10.5" y="3" width="3.5" height="12" rx="1" fill="currentColor" />
-    </svg>
   );
 }

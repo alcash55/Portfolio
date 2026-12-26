@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DETAILS, DETAIL_SLUGS, type Diagram } from '~/content/projects';
+import type { Diagram } from '~/content/projects';
 import { layoutDiagram, wrapLabel } from './diagramLayout';
+import { DIAGRAM_SLUGS, diagramOf } from '~/test/diagramOf';
 import { nth } from '~/test/dom';
 
 const NODE_W = 216;
@@ -14,6 +15,37 @@ const pair: Diagram = {
   ],
   edges: [
     { kind: 'link', from: 'a', fromSide: 'r', to: 'b', toSide: 'l', text: 'Browser to Web host.' },
+  ],
+  alt: 'x',
+};
+
+/** Two sources share one sentence, then a planned step follows. */
+const fork: Diagram = {
+  nodes: [
+    { id: 'one', label: 'One', sub: '', col: 0, y: 0, planned: false },
+    { id: 'two', label: 'Two', sub: '', col: 0, y: 104, planned: false },
+    { id: 'three', label: 'Three', sub: '', col: 1, y: 52, planned: false },
+    { id: 'four', label: 'Four', sub: '', col: 2, y: 52, planned: true },
+  ],
+  edges: [
+    {
+      kind: 'link',
+      from: 'one',
+      fromSide: 'r',
+      to: 'three',
+      toSide: 'l',
+      text: 'One and Two to Three.',
+    },
+    { kind: 'link', from: 'two', fromSide: 'r', to: 'three', toSide: 'l', text: null },
+    {
+      kind: 'link',
+      from: 'three',
+      fromSide: 'r',
+      to: 'four',
+      toSide: 'l',
+      text: 'Three to Four, later.',
+      planned: true,
+    },
   ],
   alt: 'x',
 };
@@ -53,29 +85,24 @@ describe('layoutDiagram', () => {
   });
 
   it('numbers the edges that have a sentence, in order, and leaves the others bare', () => {
-    const clipper = layoutDiagram(DETAILS.clipper.diagram);
-    const numbers = clipper.edges.map((e) => e.number);
-    expect(numbers).toEqual([1, null, 2, 3, 4, 5, 6, 7, 8]);
-    expect(clipper.flows.map((f) => f.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const { edges, flows } = layoutDiagram(fork);
+    expect(edges.map((e) => e.number)).toEqual([1, null, 2]);
+    expect(flows.map((f) => f.number)).toEqual([1, 2]);
   });
 
   it('gives an edge with no number the stagger index of the edge before it', () => {
-    const clipper = layoutDiagram(DETAILS.clipper.diagram);
-    expect(clipper.edges.map((e) => e.order)).toEqual([0, 0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(layoutDiagram(fork).edges.map((e) => e.order)).toEqual([0, 0, 1]);
   });
 
   it('lists each flow sentence once, and marks the planned ones', () => {
-    const clipper = layoutDiagram(DETAILS.clipper.diagram);
-    expect(clipper.flows.at(-1)).toEqual({
-      number: 8,
-      text: 'Daily run script to Fetch: starts the run. The script exists, and no schedule calls it yet.',
-      planned: true,
-    });
-    expect(clipper.flows.filter((f) => f.planned)).toHaveLength(1);
+    expect(layoutDiagram(fork).flows).toEqual([
+      { number: 1, text: 'One and Two to Three.', planned: false },
+      { number: 2, text: 'Three to Four, later.', planned: true },
+    ]);
   });
 
   it('turns an exit edge into a stub that reaches past the last node, labeled for the build', () => {
-    const layout = layoutDiagram(DETAILS['vscode-royalty-theme'].diagram);
+    const layout = layoutDiagram(diagramOf('vscode-royalty-theme'));
     const stub = layout.edges.find((e) => e.kind === 'exit');
     expect(stub).toMatchObject({
       kind: 'exit',
@@ -100,11 +127,11 @@ describe('layoutDiagram', () => {
   });
 
   it('wraps a long label onto two lines and puts a subtitle under a short one', () => {
-    const dcs = layoutDiagram(DETAILS['starbucks-store-health'].diagram).nodes.find(
+    const dcs = layoutDiagram(diagramOf('starbucks-store-health')).nodes.find(
       (n) => n.id === 'api',
     );
     expect(dcs?.lines.map((l) => l.text)).toEqual(['Digital Connected', 'Services API']);
-    const host = layoutDiagram(DETAILS['portfolio-website'].diagram).nodes.find(
+    const host = layoutDiagram(diagramOf('portfolio-website')).nodes.find(
       (n) => n.id === 'browser',
     );
     expect(host?.lines).toEqual([
@@ -116,7 +143,7 @@ describe('layoutDiagram', () => {
   });
 
   it('carries the planned flag on nodes and edges, and the drawn x from the column', () => {
-    const golem = layoutDiagram(DETAILS['golem-miners'].diagram);
+    const golem = layoutDiagram(diagramOf('golem-miners'));
     expect(golem.nodes.find((n) => n.id === 'fish')).toMatchObject({
       planned: true,
       x: 2 * 266,
@@ -125,8 +152,8 @@ describe('layoutDiagram', () => {
     expect(golem.edges.filter((e) => e.planned)).toHaveLength(1);
   });
 
-  it.each(DETAIL_SLUGS)('%s: no badge touches another badge, a node, or an arrowhead', (slug) => {
-    const layout = layoutDiagram(DETAILS[slug].diagram);
+  it.each(DIAGRAM_SLUGS)('%s: no badge touches another badge, a node, or an arrowhead', (slug) => {
+    const layout = layoutDiagram(diagramOf(slug));
     const badges = layout.edges.flatMap((e) => (e.badge ? [e.badge] : []));
     expect(badges).toHaveLength(layout.flows.length);
     badges.forEach((a, i) => {
@@ -145,8 +172,8 @@ describe('layoutDiagram', () => {
     });
   });
 
-  it.each(DETAIL_SLUGS)('%s: every node sits inside the canvas', (slug) => {
-    const layout = layoutDiagram(DETAILS[slug].diagram);
+  it.each(DIAGRAM_SLUGS)('%s: every node sits inside the canvas', (slug) => {
+    const layout = layoutDiagram(diagramOf(slug));
     for (const n of layout.nodes) {
       expect(n.x + NODE_W).toBeLessThanOrEqual(layout.width - 12);
       expect(n.y + NODE_H).toBeLessThanOrEqual(layout.height - 12);

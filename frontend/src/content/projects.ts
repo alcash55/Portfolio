@@ -29,6 +29,10 @@ export type {
   HomeNode,
   HomePoint,
   Media,
+  RunDiagram,
+  RunPhase,
+  RunRoute,
+  RunStep,
   Side,
   Stat,
 } from './detailTypes';
