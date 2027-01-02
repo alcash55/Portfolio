@@ -76,7 +76,7 @@ describe('project chapters', () => {
       "Every page passes axe's WCAG 2.2 AA checks on phone and desktop, in light and dark, on every pull request.",
     );
     expect(proof('clipper')).toBe(
-      'One command turns a YouTube or Twitch clip into a captioned, upload-ready Short. 387 tests pass.',
+      'It runs every day on a schedule. The caption detector scored 31 of 31 real clips right.',
     );
     expect(proof('vscode-royalty-theme')).toBe(
       'Keyword contrast raised from 2.96:1 to 8.1:1. A build check blocks any color below WCAG AA.',

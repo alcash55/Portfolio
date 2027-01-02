@@ -1,4 +1,5 @@
-import { DETAIL_SLUGS, DETAILS } from '../src/content/projects';
+import { DETAILS } from '../src/content/projects';
+import { DIAGRAM_SLUGS, diagramOf } from '../src/test/diagramOf';
 import { expect, test } from './fixtures';
 
 // The unit run checks the diagram data with an estimate of text width. This runs
@@ -18,7 +19,7 @@ interface Measured {
   readonly problems: string[];
 }
 
-function pageUrl(slug: (typeof DETAIL_SLUGS)[number]): string {
+function pageUrl(slug: (typeof DIAGRAM_SLUGS)[number]): string {
   return `/${DETAILS[slug].kind === 'project' ? 'projects' : 'experience'}/${slug}`;
 }
 
@@ -152,7 +153,7 @@ test.describe('diagrams as drawn', () => {
   test.describe('on a wide screen', () => {
     // The detail diagram is hidden below 960px, where the numbered list stands in for it.
     test.use({ viewport: { width: 1280, height: 900 } });
-    for (const slug of DETAIL_SLUGS) {
+    for (const slug of DIAGRAM_SLUGS) {
       test(`${slug} fits its nodes, and every edge meets a node`, async ({ page }) => {
         await page.goto(pageUrl(slug));
         await page.evaluate(() => document.fonts.ready);
@@ -161,8 +162,8 @@ test.describe('diagrams as drawn', () => {
           room: BREATHING_ROOM,
           touch: TOUCH,
         });
-        expect(result.nodes, 'nodes found').toBe(DETAILS[slug].diagram.nodes.length);
-        expect(result.edges, 'edges found').toBe(DETAILS[slug].diagram.edges.length);
+        expect(result.nodes, 'nodes found').toBe(diagramOf(slug).nodes.length);
+        expect(result.edges, 'edges found').toBe(diagramOf(slug).edges.length);
         expect(result.problems).toEqual([]);
       });
     }

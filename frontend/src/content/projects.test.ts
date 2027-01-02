@@ -3,9 +3,11 @@ import { EXPERIENCE_SLUGS, PROJECT_SLUGS, findExperience, findProject } from './
 import { siteStats, testCountStat } from '~/lib/siteStats';
 import { EXPERIENCE } from './people';
 import { allStrings } from '~/test/allStrings';
+import { DIAGRAM_SLUGS, diagramOf } from '~/test/diagramOf';
 import { DETAILS, DETAIL_SLUGS, countFlows, getDetail, nextAfter, type Detail } from './projects';
 
 const all: readonly Detail[] = DETAIL_SLUGS.map((slug) => DETAILS[slug]);
+const drawn = DIAGRAM_SLUGS.map((slug) => ({ slug, diagram: diagramOf(slug) }));
 
 describe('project and experience data', () => {
   it('has one entry per page the router knows, named like its h1', () => {
@@ -38,7 +40,7 @@ describe('project and experience data', () => {
   });
 
   it('draws only edges between nodes that exist', () => {
-    for (const { slug, diagram } of all) {
+    for (const { slug, diagram } of drawn) {
       const ids = new Set(diagram.nodes.map((n) => n.id));
       expect(ids.size, `${slug} node ids are unique`).toBe(diagram.nodes.length);
       for (const edge of diagram.edges) {
@@ -49,11 +51,10 @@ describe('project and experience data', () => {
   });
 
   it('numbers the flows the way the diagram write-ups count them', () => {
-    expect(Object.fromEntries(all.map((d) => [d.slug, countFlows(d.diagram)]))).toEqual({
+    expect(Object.fromEntries(drawn.map((d) => [d.slug, countFlows(d.diagram)]))).toEqual({
       'portfolio-website': 9,
       'game-competition-website': 13,
       'ac-composite-actions': 7,
-      clipper: 8,
       'golem-miners': 7,
       'vscode-royalty-theme': 5,
       'ncr-voyix-docs': 8,
@@ -62,7 +63,7 @@ describe('project and experience data', () => {
   });
 
   it('names every node in at least one flow, so the text version lists them all', () => {
-    for (const { slug, diagram } of all) {
+    for (const { slug, diagram } of drawn) {
       const flows = diagram.edges.flatMap((e) => (e.text ? [e.text] : [])).join(' ');
       for (const node of diagram.nodes) {
         expect(flows, `${slug}: ${node.label}`).toContain(node.label);
@@ -71,18 +72,19 @@ describe('project and experience data', () => {
   });
 
   it('never gives a node a subtitle that a two-line label would hide', () => {
-    for (const { slug, diagram } of all) {
+    for (const { slug, diagram } of drawn) {
       for (const node of diagram.nodes) {
         if (node.label.length > 21) expect(node.sub, `${slug}: ${node.label}`).toBe('');
       }
     }
   });
 
-  it('draws the planned links dashed: the Golem FishNet edge, Clipper schedule and Marketplace', () => {
+  it('draws the planned links dashed: the Golem FishNet edge and the Marketplace', () => {
     const planned = (slug: Detail['slug']) =>
-      DETAILS[slug].diagram.edges.filter((e) => e.planned).map((e) => e.from);
+      diagramOf(slug)
+        .edges.filter((e) => e.planned)
+        .map((e) => e.from);
     expect(planned('golem-miners')).toEqual(['sb']);
-    expect(planned('clipper')).toEqual(['run']);
     expect(planned('vscode-royalty-theme')).toEqual(['json']);
     expect(planned('portfolio-website')).toEqual([]);
   });
@@ -133,7 +135,7 @@ describe('project and experience data', () => {
   });
 
   it('states no check count for the NCR pull request step, since no source gives one', () => {
-    const labels = allStrings(DETAILS['ncr-voyix-docs'].diagram);
+    const labels = allStrings(diagramOf('ncr-voyix-docs'));
     expect(labels.filter((s) => /\b(three|3)\s+checks?\b/i.test(s))).toEqual([]);
     expect(labels).toContain('Spelling, Markdown, alt text');
   });
@@ -150,7 +152,7 @@ describe('project and experience data', () => {
     ]);
     expect(figures('game-competition-website')).toEqual(['888', '422 to 22 KB']);
     expect(figures('ac-composite-actions')).toEqual(['11', '26 min', '36']);
-    expect(figures('clipper')).toEqual(['3.0', '387', '8 of 8']);
+    expect(figures('clipper')).toEqual(['3.0', '31 of 31']);
     expect(figures('golem-miners')).toEqual(['1,815', '7 GB to 198 MB']);
     expect(figures('vscode-royalty-theme')).toEqual(['174 of 174', '8.1:1', '241 to 43', '187']);
   });
@@ -188,7 +190,7 @@ describe('project and experience data', () => {
       'portfolio-website': [2, testCountStat(siteStats) ? 4 : 3],
       'game-competition-website': [5, 2],
       'ac-composite-actions': [4, 3],
-      clipper: [3, 3],
+      clipper: [3, 2],
       'golem-miners': [6, 2],
       'vscode-royalty-theme': [2, 4],
       'ncr-voyix-docs': [5, 0],

@@ -48,7 +48,7 @@ const PROJECTS = [
     h1: 'Clipper',
     title: 'Clipper, work by Alex Cash',
     description:
-      'An automation pipeline that turns YouTube and Twitch clips into captioned, upload-ready YouTube Shorts with one command.',
+      'An automation pipeline that turns Twitch clips into captioned YouTube Shorts every day.',
   },
   {
     slug: 'golem-miners',

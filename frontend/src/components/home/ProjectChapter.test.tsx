@@ -30,12 +30,10 @@ describe('ProjectChapter', () => {
 
   it('renders the blurb, the proof line and the private notice as text', async () => {
     await renderInRouter(<ProjectChapter spec={spec('clipper')} figure={<p>slot</p>} />);
-    expect(
-      screen.getByText(/^An automation pipeline that turns YouTube and Twitch clips/),
-    ).toBeVisible();
+    expect(screen.getByText(/^An automation pipeline that turns Twitch clips/)).toBeVisible();
     expect(
       screen.getByText(
-        'One command turns a YouTube or Twitch clip into a captioned, upload-ready Short. 387 tests pass.',
+        'It runs every day on a schedule. The caption detector scored 31 of 31 real clips right.',
       ),
     ).toBeVisible();
     expect(screen.getByText('The code is private.')).toBeInTheDocument();

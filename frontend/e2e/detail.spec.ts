@@ -6,8 +6,10 @@ test.describe('detail pages with JavaScript off', () => {
   test('the server HTML carries the finished diagram and no dead video buttons', async ({
     page,
   }) => {
-    await page.goto('/projects/clipper');
-    await expect(page.getByRole('img', { name: /Architecture diagram of Clipper/ })).toBeVisible();
+    await page.goto('/projects/golem-miners');
+    await expect(
+      page.getByRole('img', { name: /Architecture diagram of Golem Miners/ }),
+    ).toBeVisible();
     // The final state is in the markup: nothing waits for a script to reveal the figure.
     const diagram = page.locator('figure', { has: page.locator('svg[role="img"]') });
     await expect(diagram).not.toHaveAttribute('data-run');
