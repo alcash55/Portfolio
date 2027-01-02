@@ -17,7 +17,8 @@ export interface ContributionSummary {
 export const SHOWN_WEEKS = 26;
 
 // The graph sits on the first screen with its size held, so a late answer moves nothing.
-// A cold Render API takes about 30 seconds to wake. Twenty covers most of that.
+// A cold Render API takes a while to wake. Twenty seconds covers a short sleep and gives up on a
+// long one.
 export const CONTRIBUTIONS_TIMEOUT_MS = 20_000;
 
 const isCount = <T>(n: T): n is T & number =>
@@ -27,7 +28,9 @@ function parseWeek<T>(item: T): ContributionWeek | null {
   if (typeof item !== 'object' || item === null) return null;
   const start: unknown = 'start' in item ? item.start : undefined;
   const days: unknown = 'days' in item ? item.days : undefined;
-  if (typeof start !== 'string' || !Array.isArray(days) || !days.every(isCount)) return null;
+  // summarize() names the month from `start`, so a date it cannot read is malformed here.
+  if (typeof start !== 'string' || Number.isNaN(Date.parse(`${start}T00:00:00Z`))) return null;
+  if (!Array.isArray(days) || !days.every(isCount)) return null;
   return { start, days };
 }
 

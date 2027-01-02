@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alcash55/Portfolio/pkg/config"
@@ -91,12 +92,16 @@ func (h *Handler) SendMessage(c *gin.Context) {
 		return
 	}
 
+	// A line break in the name could start a line of its own that reads
+	// "email: someone@else.com" above the sender's real one.
+	name := strings.Join(strings.Fields(msg.Name), " ")
+
 	// Build the Discord payload from the validated fields rather than
 	// forwarding the raw body, so the webhook only ever sees known values.
 	payload, err := json.Marshal(discordPayload{
 		Username: "Portfolio Bot",
 		Content: fmt.Sprintf("%s has sent you a message\nemail: %s\nmessage: %s",
-			msg.Name, msg.Email, msg.Message),
+			name, msg.Email, msg.Message),
 		AllowedMentions: allowedMentions{Parse: []string{}},
 	})
 	if err != nil {
@@ -106,12 +111,16 @@ func (h *Handler) SendMessage(c *gin.Context) {
 
 	resp, err := h.client.Post(h.cfg.WebhookURL, "application/json", bytes.NewReader(payload))
 	if err != nil {
+		// The *url.Error from Post carries the webhook URL, which is the
+		// credential, so only the fact of the failure is logged.
+		log.Print("contact: webhook request failed before a response")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "could not reach webhook"})
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		log.Printf("contact: webhook returned status %d", resp.StatusCode)
 		c.JSON(http.StatusBadGateway, gin.H{"error": "webhook rejected the message"})
 		return
 	}

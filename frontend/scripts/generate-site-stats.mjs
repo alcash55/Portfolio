@@ -7,7 +7,9 @@
 // Nothing here executes a test or opens a browser.
 //
 // A count that cannot be derived is written as null and the page leaves it out.
-// The script never fails a build over it and never writes a guess.
+// The script never writes a guess. Locally a null count costs one fact on one page
+// and the run goes on. With SITE_STATS_STRICT=1, which CI sets, a null count fails
+// the run, so a broken count cannot reach production unnoticed.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -142,6 +144,18 @@ const describeError = (error) =>
   error instanceof Error ? error.message.split('\n')[0] : String(error);
 
 /**
+ * The runners' list modes import every test file, and some of those import the module
+ * this script writes. On a fresh checkout it does not exist yet, so a placeholder with
+ * null counts and no fingerprint goes down first.
+ */
+async function ensureModule(out) {
+  await mkdir(dirname(out), { recursive: true });
+  if (!(await fileExists(out))) {
+    await writeFile(out, renderSiteStats({ unitTests: null, browserTests: null }, ''));
+  }
+}
+
+/**
  * @param {object} options
  * @param {string} [options.root] the frontend directory
  * @param {string} [options.out] where to write the module
@@ -156,6 +170,8 @@ export async function generateSiteStats({
 } = {}) {
   const fingerprint = await fingerprintTree(root);
   if ((await recordedFingerprint(out)) === fingerprint) return { status: 'unchanged' };
+
+  await ensureModule(out);
 
   const notes = [];
   const attempt = async (kinds, count) => {
@@ -178,22 +194,32 @@ export async function generateSiteStats({
 
   // An incomplete result gets an empty fingerprint so the next run tries again.
   const complete = unitTests !== null && browserTests !== null;
-  await mkdir(dirname(out), { recursive: true });
   await writeFile(out, renderSiteStats({ unitTests, browserTests }, complete ? fingerprint : ''));
   return { unitTests, browserTests, status: 'written' };
 }
 
+/** True when a result is missing a count that strict mode requires. */
+export function isIncomplete(result) {
+  return result.status === 'written' && (result.unitTests === null || result.browserTests === null);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const strict = process.env.SITE_STATS_STRICT === '1';
   generateSiteStats().then(
-    (result) =>
+    (result) => {
       console.log(
         result.status === 'unchanged'
           ? 'site stats: unchanged'
           : `site stats: ${result.unitTests ?? 'unknown'} unit, ${result.browserTests ?? 'unknown'} browser`,
-      ),
+      );
+      if (strict && isIncomplete(result)) {
+        console.error('site stats: a count is missing and SITE_STATS_STRICT=1 is set');
+        process.exitCode = 1;
+      }
+    },
     (error) => {
-      // A failed count costs one fact on one page. It never stops a build.
       console.warn('site stats: skipped', { reason: describeError(error) });
+      if (strict) process.exitCode = 1;
     },
   );
 }

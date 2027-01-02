@@ -59,6 +59,25 @@ export function send(page: Page): Locator {
 }
 
 /**
+ * A reply that waits until the test releases it. With `page.clock` installed, the test
+ * moves the page's clock past the slow hint instead of sleeping through it.
+ */
+export function heldReply(): { respond: (route: Route) => Promise<void>; release: () => void } {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const respond = async (route: Route) => {
+    await released;
+    await ok(route);
+  };
+  return { respond, release: () => release() };
+}
+
+/** Past the form's 4 second slow hint, which src/components/contact/useSlowHint.ts sets. */
+export const PAST_SLOW_HINT_MS = 4_100;
+
+/**
  * The server HTML ships Send disabled and the fields read-only. Send turns on once
  * React owns the form, so waiting for it is the observable hydration signal.
  */

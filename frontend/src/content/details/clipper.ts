@@ -4,12 +4,12 @@ import { node, link } from '../diagramBuilders';
 export const clipper: Detail = {
   slug: 'clipper',
   kind: 'project',
-  name: 'Clipper', // CL-01
+  name: 'Clipper',
   summary:
-    'An automation pipeline that turns YouTube and Twitch clips into captioned, upload-ready YouTube Shorts. One command runs every step, from fetching clips to uploading.', // CL-02
-  stack: 'TypeScript, Node.js, FFmpeg, yt-dlp, faster-whisper, YouTube Data API, Twitch Helix API', // CL-03
-  links: [{ label: 'Watch the channel', href: 'https://www.youtube.com/@TheCliper-er' }], // CL-04
-  notice: 'The code is private.', // CL-05
+    'An automation pipeline that turns YouTube and Twitch clips into captioned, upload-ready YouTube Shorts. One command runs every step, from fetching clips to uploading.',
+  stack: 'TypeScript, Node.js, FFmpeg, yt-dlp, faster-whisper, YouTube Data API, Twitch Helix API',
+  links: [{ label: 'Watch the channel', href: 'https://www.youtube.com/@TheCliper-er' }],
+  notice: 'The code is private.',
   media: {
     kind: 'reveal',
     src: '/media/clipper-run.mp4',
@@ -97,24 +97,24 @@ export const clipper: Detail = {
     alt: 'A daily run script starts the pipeline. It fetches top videos from a YouTube channel and top clips from a Twitch channel, downloads them with yt-dlp, and finds the best engagement window. FFmpeg reformats the clip to 1080x1920 with a blurred background. Captions from faster-whisper are optional and burned in. The upload step publishes the Short to a YouTube channel through the YouTube API with OAuth2.',
   },
   built: [
-    'A clips channel is repetitive work: find a clip, download it, find the best moment, crop it to vertical, caption it, upload it. Every step is mechanical, so I built the pipeline instead.', // CL-06
-    'It fetches candidate clips from a source channel, downloads them with yt-dlp, finds the best engagement window, reformats to 1080x1920 with FFmpeg, burns in captions from faster-whisper and uploads through the YouTube Data API.', // CL-07
-    'Facecam detection splits real webcams from IRL streams by crowd density. IRL footage runs 3.7 to 10.2 face detections per frame, against 0.6 to 2.6 for a genuine facecam.', // CL-08
+    'A clips channel is repetitive work: find a clip, download it, find the best moment, crop it to vertical, caption it, upload it. Every step is mechanical, so I built the pipeline instead.',
+    'It fetches candidate clips from a source channel, downloads them with yt-dlp, finds the best engagement window, reformats to 1080x1920 with FFmpeg, burns in captions from faster-whisper and uploads through the YouTube Data API.',
+    'Facecam detection splits real webcams from IRL streams by crowd density. IRL footage runs 3.7 to 10.2 face detections per frame, against 0.6 to 2.6 for a genuine facecam.',
   ],
   stats: [
     {
       figure: '3.0',
       label:
-        'face detections per frame is the line between a webcam and an IRL stream. It passes all 5 true facecams and rejects all 5 IRL clips, calibrated on 15 real clips.', // CL-09
+        'face detections per frame is the line between a webcam and an IRL stream. It passes all 5 true facecams and rejects all 5 IRL clips, calibrated on 15 real clips.',
     },
     {
       figure: '387',
-      label: 'tests pass.', // CL-11
+      label: 'tests pass.',
     },
     {
       figure: '8 of 8',
       label:
-        'real clips scored right by the caption detector. Five of the 8 came from repost accounts that had already burned in captions, and Clipper now skips its own burn on those.', // CL-11a
+        'real clips scored right by the caption detector. Five of the 8 came from repost accounts that had already burned in captions, and Clipper now skips its own burn on those.',
     },
   ],
 };

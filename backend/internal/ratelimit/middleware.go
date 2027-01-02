@@ -55,18 +55,20 @@ func Middleware(l *Limiter) gin.HandlerFunc {
 // no longer equal the visitor's real address either - that would need
 // re-checking against Render's actual behavior, not guessed at here.
 //
+// The header can arrive as several lines, which HTTP defines as one list in
+// the order received. Header.Get returns only the first line, and the client
+// controls that one, so every line is joined before taking the last entry.
+//
 // What this does and does not guarantee: it defeats a client forging or
 // rotating the header to evade its own bucket. It does NOT defend against
 // an attacker with many genuine source addresses (e.g. a botnet) - that is
 // out of scope for an in-memory, single-instance, per-IP limiter with no
 // shared store.
 func clientKey(c *gin.Context) string {
-	if xff := c.Request.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		for i := len(parts) - 1; i >= 0; i-- {
-			if entry := strings.TrimSpace(parts[i]); entry != "" {
-				return entry
-			}
+	parts := strings.Split(strings.Join(c.Request.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if entry := strings.TrimSpace(parts[i]); entry != "" {
+			return entry
 		}
 	}
 

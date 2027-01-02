@@ -10,16 +10,16 @@ function optionalStat(stat: Stat | undefined): Stat[] {
 export const portfolioWebsite: Detail = {
   slug: 'portfolio-website',
   kind: 'project',
-  name: 'Portfolio Website', // PD-02
+  name: 'Portfolio Website',
   summary:
-    'The site you are on: a React and TypeScript front end on Cloudflare Workers, a Go API behind it, and a browser suite that runs on every pull request. The resume, the CI list and the contact form all go through that API.', // PD-03
-  stack: 'React, TypeScript, Go, Playwright, GitHub Actions', // PD-04
+    'The site you are on: a React and TypeScript front end on Cloudflare Workers, a Go API behind it, and a browser suite that runs on every pull request. The resume, the CI list and the contact form all go through that API.',
+  stack: 'React, TypeScript, Go, Playwright, GitHub Actions',
   links: [
     {
       label: 'Visit the original site (version 1)',
       href: 'https://alcash55.github.io/Portfolio/',
-    }, // PD-05
-    { label: 'View on GitHub', href: `${GH}Portfolio` }, // PD-06
+    },
+    { label: 'View on GitHub', href: `${GH}Portfolio` },
   ],
   media: {
     kind: 'reveal',
@@ -74,7 +74,7 @@ export const portfolioWebsite: Detail = {
         fromSide: 'b',
         to: 'react',
         toSide: 'b',
-        text: 'Go API to React app: the live list, or the stale copy, flagged.',
+        text: 'Go API to React app: the live list, or the last good copy marked stale.',
         fromAt: 0.3,
         toAt: 0.7,
       }),
@@ -113,29 +113,29 @@ export const portfolioWebsite: Detail = {
         toAt: 0.7,
       }),
     ],
-    alt: 'The browser loads the page from a Cloudflare Worker. The React app asks the Go API for the CI list. The API checks a cache and, when it is cold, refreshes once from the GitHub API however many callers are waiting. The API returns the live list, or the stale copy with a flag. If the API is unreachable the app shows a built-in list. The contact form posts to the API, which limits each IP to 5 messages a minute and forwards the validated message to a Discord webhook. The Worker also asks the API for the resume PDF, which the API reads from a private GitHub repository through the same cache.',
+    alt: 'The browser loads the page from a Cloudflare Worker. The React app asks the Go API for the CI list. The API checks a cache and, when it is cold, refreshes once from the GitHub API however many callers are waiting. The API returns the live list, or the last good copy marked stale, which the app shows as is. If the API is unreachable the app shows a built-in list. The contact form posts to the API, which limits each IP to 5 messages a minute and forwards the validated message to a Discord webhook. The Worker also asks the API for the resume PDF, which the API reads from a private GitHub repository through the same cache.',
   },
   built: [
-    'A portfolio is easy to fill with claims a reader cannot check. I built this one so the claims can be checked from outside: a resume that streams from a private repository, a CI list read from the repository that defines it, and a browser suite that runs on every pull request.', // PD-09
-    'The resume and the CI list come from GitHub through a Go API with a cache and a single-flight refresh. If a refresh fails, the API serves the stale copy and flags it. If the API is unreachable, the CI figure falls back to a built-in list and the resume page offers LinkedIn. The contact form posts to the same API.', // PD-10
+    'A portfolio is easy to fill with claims a reader cannot check. I built this one so the claims can be checked from outside: a resume that streams from a private repository, a CI list read from the repository that defines it, and a browser suite that runs on every pull request.',
+    'The resume and the CI list come from GitHub through a Go API with a cache and a single-flight refresh. If a refresh fails, the API serves the last good copy, marked stale, and the site shows it. If the API is unreachable, the CI figure falls back to a built-in list and the resume page offers LinkedIn. The contact form posts to the same API.',
   ],
   stats: [
     {
       figure: '10×',
       label:
-        'lighter on the first version of this site, 4.03 MB down to 397 KB. Resizing eight images to their measured render size did it, and largest paint fell from 4.4 s to 3.2 s.', // PD-12
+        'lighter on the first version of this site, 4.03 MB down to 397 KB. Resizing eight images to their measured render size did it, and largest paint fell from 4.4 s to 3.2 s.',
     },
     {
       figure: '50 to 2',
       label:
-        'GitHub calls when 50 cold requests arrive at once. A cached answer takes 0.3 ms instead of 0.54 s.', // PD-13
+        'GitHub calls when 50 cold requests arrive at once. A cached answer takes 0.3 ms instead of 0.54 s.',
     },
     {
       figure: '35 of 40',
       label:
-        'requests blocked after I attacked my own contact-form rate limiter and fixed it. Rotating a forged header had let all 40 through, and the first 5 are the intended burst.', // PD-15a
+        'requests blocked after I attacked my own contact-form rate limiter and fixed it. Rotating a forged header had let all 40 through, and the first 5 are the intended burst.',
     },
-    // PD-16, from the generated test counts
+    // From the generated test counts
     ...optionalStat(testCountStat(siteStats)),
   ],
 };

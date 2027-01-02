@@ -13,10 +13,14 @@ The public address is set in one place, the `VITE_SITE_ORIGIN` build variable (s
 ```
 frontend/   TanStack Start app, built with Vite and deployed to Cloudflare Workers
 backend/    Go + Gin API: contact form, plus GitHub repo, resume and Golem build proxies
-scripts/    Legacy tooling: manual Golem build publishing
+docs/       Architecture decisions and the frontend's API needs
 ```
 
 ## Architecture
+
+The choices behind this shape, and the constraint behind each, are in
+[docs/architecture.md](docs/architecture.md). What each page needs from the API is in
+[docs/api-gaps.md](docs/api-gaps.md).
 
 ### Frontend
 
@@ -75,13 +79,13 @@ at compile time.
 | Method | Route              | Body                          | Responses                                                                                              |
 | ------ | ------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/healthz`         | –                              | `200 {"status":"ok"}`                                                                                    |
-| `POST` | `/api/v1/contact`  | `{"name","email","message"}`  | `200` ok · `400` validation · `413` >64 KiB · `429` rate limited · `502` webhook unreachable/rejected     |
+| `POST` | `/api/v1/contact`  | `{"name","email","message","website"}`, where `website` is a honeypot that stays empty | `200` ok · `400` validation · `413` >64 KiB · `429` rate limited · `502` webhook unreachable/rejected     |
 | `GET`  | `/api/v1/projects` | –                              | `200 {"projects":[...],"stale":bool}` · `502` if every configured repo failed to fetch                   |
 | `GET`  | `/api/v1/ci-actions` | –                            | `200 {"actions":[{"name","description"}],"treeSha":"...","stale":bool}` · `502` if the repo tree could not be read and nothing is cached |
 | `GET`  | `/api/v1/contributions` | –                         | `200 {"weeks":[{"start","days"}],"stale":bool}` · `502` no `GH_TOKEN`, or GitHub failed and nothing is cached |
 | `GET`  | `/api/v1/resume`   | –                              | `200` PDF, fullstack variant · `502` upstream fetch failed and nothing is cached · `503` no `RESUME_GH_TOKEN`/`GH_TOKEN` configured |
 | `GET`  | `/api/v1/resume/:variant` | –                        | `200` PDF (`:variant` is `fullstack`, `frontend`, or `backend`) · `404` unknown variant · `502` upstream fetch failed and nothing is cached · `503` no token configured |
-| `GET`  | `/api/v1/resume/status` | –                          | `200` diagnostic: token presence, per-variant cache state, last success/failure. See "Diagnosing a broken resume link" below |
+| `GET`  | `/api/v1/resume/status` | –                          | `200` diagnostic: token presence, per-variant cache state, last success and failure times. See "Diagnosing a broken resume link" below |
 | `GET`  | `/api/v1/golem-miners/latest` | –                    | `200` newest verified Golem Miners build (`tag`, `version`, `gitSha`, `builtAt`, `files`, `stale`) · `400` bad `?tag=` · `404` `?tag=` not among the 30 newest releases · `429` a second non-default build requested within a minute (`Retry-After`) · `502` GitHub failed, a check failed, and no good build is held · `503` no `GOLEM_GH_TOKEN` |
 | `GET`  | `/api/v1/golem-miners/builds/:tag/:file` | –         | `200` one of the four build files, byte ranges and `If-None-Match` supported · `404` tag or file name not allowed · same `429`, `502`, `503` as above |
 
@@ -177,11 +181,10 @@ Check `GET /api/v1/resume/status` before opening the Render dashboard:
       "cached": true,
       "releaseTag": "v2026.09.16",
       "lastSuccessAt": "2026-09-16T12:00:00Z",
-      "lastFailureReason": "",
       "lastFailureAt": null
     },
-    "frontend": { "cached": false, "releaseTag": "", "lastSuccessAt": null, "lastFailureReason": "", "lastFailureAt": null },
-    "backend":  { "cached": false, "releaseTag": "", "lastSuccessAt": null, "lastFailureReason": "", "lastFailureAt": null }
+    "frontend": { "cached": false, "releaseTag": "", "lastSuccessAt": null, "lastFailureAt": null },
+    "backend":  { "cached": false, "releaseTag": "", "lastSuccessAt": null, "lastFailureAt": null }
   }
 }
 ```
@@ -191,13 +194,14 @@ Check `GET /api/v1/resume/status` before opening the Render dashboard:
   `alcash55/Resume`, set it as `RESUME_GH_TOKEN` in the Render dashboard, and redeploy. This is what actually
   broke the endpoint on 2026-09-16, and finding it took a Render dashboard visit because the
   endpoint's only external signal was a 502 indistinguishable from a GitHub outage.
-- `tokenConfigured: true` but a variant's `cached: false` with a populated `lastFailureReason`
-  means the token is fine and something upstream is failing. The reason string names the stage
-  (`stage=resolve_release` is GitHub's release API itself; `stage=select_asset` is a release that
-  shipped without that variant's PDF; `stage=download_asset` is the asset download; `stage=verify_pdf`
-  is a 200 response that wasn't actually a PDF) and the HTTP status where there is one. Match that
-  against the server logs for the full error.
-- A variant can show `cached: true` with a recent `lastFailureReason` at the same time: that's the
+- `tokenConfigured: true` but a variant's `cached: false` with a recent `lastFailureAt` means the
+  token is set and something upstream is failing. The route is public, so it reports when the
+  failure happened and not why. The Render log line `resume: <variant> fetch failed:` names the
+  stage (`stage=resolve_release` is GitHub's release API itself; `stage=select_asset` is a release
+  that shipped without that variant's PDF; `stage=download_asset` is the asset download;
+  `stage=verify_pdf` is a 200 response that wasn't actually a PDF) and the HTTP status where there
+  is one.
+- A variant can show `cached: true` with a `lastFailureAt` later than `lastSuccessAt`: that's the
   stale-on-failure path serving the last good PDF while a refresh keeps failing in the background.
   Visitors see a working resume; this endpoint is what tells you it's still worth investigating.
 
@@ -221,14 +225,16 @@ Copy `backend/.env.example` to `backend/.env` and fill it in:
 Both tokens are optional at boot. `/api/v1/projects`, `/api/v1/ci-actions` and
 `/api/v1/contributions` send `GOLEM_GH_TOKEN` when it is set, and `GH_TOKEN` otherwise. A
 fine-grained PAT can always read public data, so the Golem Miners token covers all three. With
-neither, `projects` and `ci-actions` call GitHub unauthenticated (60 requests an hour per IP). A
-token that GitHub rejects gets the same unauthenticated retry on those two routes.
+neither, `projects` and `ci-actions` call GitHub unauthenticated (60 requests an hour per IP).
 
-`/api/v1/contributions` has no such retry. It reads the contribution calendar from GitHub's
-GraphQL API, which rejects every unauthenticated request. Without a token GitHub accepts, it
-returns `502`, and the About section shows a dimmed grid with "GitHub activity did not load" and a
-Try again button. Render's shared IP can use up the unauthenticated limit, so a dead token in
-production can turn all three routes into `502`.
+A token that GitHub rejects (401 or 403) is not retried without it. The log line names the cause,
+`GitHub rejected the token`, and each route keeps serving its last good data with `stale: true`.
+On a cold cache the route returns `502` until the token is replaced. After a failed refresh the
+cache waits a minute before it calls GitHub again.
+
+`/api/v1/contributions` reads the contribution calendar from GitHub's GraphQL API, which rejects
+every unauthenticated request. Without a token GitHub accepts, it returns `502`, and the About
+section shows a dimmed grid with "GitHub activity did not load" and a Try again button.
 
 `RESUME_GH_TOKEN` is meant to be a dedicated, narrower-scoped token: reading the private Resume
 repo is a bigger grant than `GH_TOKEN`'s job of raising a public-repo rate limit. When unset, it
@@ -309,6 +315,7 @@ bun run preview      # serve the production build locally
 bun run lint         # ESLint
 bun run typecheck    # tsc --noEmit
 bun run format       # Prettier
+bun run format:check # fails on any unformatted file; CI runs it
 ```
 
 Tests:
@@ -437,10 +444,6 @@ Rolling back:
 - Or call `GET /api/v1/golem-miners/latest?tag=<tag>` to look at an older release. The tag must be
   one of the 30 newest published releases. The API holds the default build and one other, loads a
   second non-default build at most once a minute, and answers `429` after that.
-
-`scripts/publish-golem-build.sh` is the old manual path and is no longer used. It stays until the
-first build has reached production through the API, then it can be deleted along with the
-`golem-miners-webgl-latest` release.
 
 ### Backend on Render
 

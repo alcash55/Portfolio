@@ -1,11 +1,10 @@
 # Pings the Render free-plan API so it doesn't spin down after ~15 min idle,
 # which otherwise turns the contact form's first submit of the day into a
-# ~50 s hang with no feedback. This is a mitigation, not a fix — see the
+# ~50 s hang with no feedback. This is a mitigation, not a fix. See the
 # `schedule` trigger note below.
 #
-# Deliberately standalone: no `workflow_call`, not referenced by ci.yml or
-# deploy.yml, and nothing else references this file. A cold or dead backend
-# must never fail CI or block a deploy — those problems are unrelated.
+# Standalone on purpose: no `workflow_call`, and no other workflow calls it.
+# A cold or dead backend must never fail CI or block a deploy.
 name: Keep API Warm
 
 on:
@@ -15,7 +14,7 @@ on:
     # GitHub queues scheduled runs and can delay them 10+ minutes under load,
     # so this reduces the odds of a cold start, it does not eliminate them.
     # GitHub also disables `schedule` triggers on repos with no commit
-    # activity for 60 days — if pings silently stop, check that first.
+    # activity for 60 days. If pings silently stop, check that first.
     - cron: '*/10 * * * *'
   workflow_dispatch:
 

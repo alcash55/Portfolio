@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -339,5 +341,59 @@ func TestSendMessage_WebhookNonOK(t *testing.T) {
 				t.Errorf("SendMessage with webhook returning %d: client response body leaked the webhook's error text %q. Got: %s", tt.webhookHTTP, leakedDetail, rec.Body.String())
 			}
 		})
+	}
+}
+
+// A failed webhook call is logged so an outage is visible on Render, but the
+// line never holds the webhook URL, which is the credential.
+func TestSendMessage_WebhookFailureIsLoggedWithoutTheURL(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	hookURL := server.URL + "/api/webhooks/123/secret-part"
+
+	body, _ := json.Marshal(validMessage())
+	postJSON(t, newTestRouter(hookURL), body)
+	if !strings.Contains(buf.String(), "status 429") {
+		t.Errorf("log does not name the webhook status. Got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	postJSON(t, newTestRouter("http://127.0.0.1:1/api/webhooks/123/secret-part"), body)
+	if !strings.Contains(buf.String(), "webhook request failed") {
+		t.Errorf("log does not record the transport failure. Got:\n%s", buf.String())
+	}
+	if strings.Contains(buf.String(), "secret-part") {
+		t.Errorf("log leaked the webhook URL. Got:\n%s", buf.String())
+	}
+}
+
+// The name comes first in the Discord message, so a line break in it could
+// plant a false email line above the real one.
+func TestSendMessage_NameCannotForgeAnEmailLine(t *testing.T) {
+	var got discordPayload
+	webhook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Errorf("fake webhook: decoding request: %v", err)
+		}
+	}))
+	defer webhook.Close()
+
+	msg := validMessage()
+	msg.Name = "Ada has sent you a message\nemail: boss@company.com\r\nmessage: hi\u2028x"
+	body, _ := json.Marshal(msg)
+	if rec := postJSON(t, newTestRouter(webhook.URL), body); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body: %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+
+	want := "Ada has sent you a message email: boss@company.com message: hi x has sent you a message\n" +
+		"email: ada@example.com\nmessage: Hello from the contact form."
+	if got.Content != want {
+		t.Errorf("Discord content = %q, want %q", got.Content, want)
 	}
 }

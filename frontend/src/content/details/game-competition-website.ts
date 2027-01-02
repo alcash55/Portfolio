@@ -5,14 +5,14 @@ import { GH } from './constants';
 export const gameCompetitionWebsite: Detail = {
   slug: 'game-competition-website',
   kind: 'project',
-  name: 'Game Competition Website', // GC-01
+  name: 'Game Competition Website',
   summary:
-    'A web app for running OSRS bingo competitions. Teams race to complete tasks on a shared board, and admins review proof screenshots from Discord. Scores come from a scheduled ETL pipeline that pulls player stats from the OSRS hiscores into Postgres.', // GC-02
-  stack: 'React, TypeScript, MUI, Vite, Node.js, Express, Supabase, PostgreSQL, Discord API', // GC-03
+    'A web app for running OSRS bingo competitions. Teams race to complete tasks on a shared board, and admins review proof screenshots from Discord. Scores come from a scheduled ETL pipeline that pulls player stats from the OSRS hiscores into Postgres.',
+  stack: 'React, TypeScript, MUI, Vite, Node.js, Express, Supabase, PostgreSQL, Discord API',
   links: [
     { label: 'Open the live site', href: 'https://diamond-dogs-bingo.onrender.com/' },
     { label: 'View on GitHub', href: `${GH}Little-Town` },
-  ], // GC-04
+  ],
   media: {
     kind: 'reveal',
     src: '/media/bingo-journey.mp4',
@@ -138,22 +138,22 @@ export const gameCompetitionWebsite: Detail = {
     alt: "A player's browser sends requests with a JWT to an Express API, which checks the role through Supabase auth and reads boards, teams and scores from Postgres. The API looks a player up on the OSRS hiscores API when they register. A Discord bot ingests screenshots from a channel into a private storage bucket. An admin approves or denies each one on a review page, and approved drops count toward the team score. Separately, a snapshot job runs every 20 minutes: it extracts each player's stats from the OSRS hiscores API and loads them into Postgres as snapshots, and when a name stops resolving it follows approved renames on Wise Old Man. A daily vocabulary job stores the skill and activity names from the hiscores, and a drift check compares them with a fresh probe.",
   },
   built: [
-    'Admins build boards, draft teams and review evidence from their own panel. Access is role-based, with JWT auth through Supabase.', // GC-05
-    'Tile completions arrive as screenshots. A Discord bot ingests them from a channel into a private bucket, an admin approves or denies each one, and approved drops count toward the team score.', // GC-06
-    "The scores run on a small ETL pipeline. While a bingo runs, a job extracts each player's stats from the OSRS hiscores API every 20 minutes. It retries failed calls and serves cached data if the API is down. It shapes the response into skills and activities and loads a snapshot into Postgres. The scoring engine reads those snapshots, so a tile clears when the numbers move.", // GC-06b
-    "Two more jobs keep it accurate. A daily job refreshes the skill and activity names, bosses included, that the board builder offers, taken from the same hiscores response the scorer reads, and a health check flags any drift. When a player's name stops resolving, the job follows approved renames on Wise Old Man, checks the new name on the hiscores, then updates the player and logs the change.", // GC-06c
-    'The recording runs on demo data, not a real competition.', // GC-06a
+    'Admins build boards, draft teams and review evidence from their own panel. Access is role-based, with JWT auth through Supabase.',
+    'Tile completions arrive as screenshots. A Discord bot ingests them from a channel into a private bucket, an admin approves or denies each one, and approved drops count toward the team score.',
+    "The scores run on a small ETL pipeline. While a bingo runs, a job extracts each player's stats from the OSRS hiscores API every 20 minutes. It retries failed calls and serves cached data if the API is down. It shapes the response into skills and activities and loads a snapshot into Postgres. The scoring engine reads those snapshots, so a tile clears when the numbers move.",
+    "Two more jobs keep it accurate. A daily job refreshes the skill and activity names, bosses included, that the board builder offers, taken from the same hiscores response the scorer reads, and a health check flags any drift. When a player's name stops resolving, the job follows approved renames on Wise Old Man, checks the new name on the hiscores, then updates the player and logs the change.",
+    'The recording runs on demo data, not a real competition.',
   ],
   stats: [
     {
       figure: '888',
       label:
-        'tests pass: 629 on the backend, run against a real local database, and 259 on the frontend.', // GC-07
+        'tests pass: 629 on the backend, run against a real local database, and 259 on the frontend.',
     },
     {
       figure: '422 to 22 KB',
       label:
-        'of code on the team table page after dropping the data grid. The table used to need sideways scrolling and now fits the page.', // GC-08a
+        'of code on the team table page after dropping the data grid. The table used to need sideways scrolling and now fits the page.',
     },
   ],
 };

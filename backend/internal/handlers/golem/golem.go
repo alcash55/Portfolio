@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/alcash55/Portfolio/internal/githubapi"
 	"github.com/alcash55/Portfolio/internal/ttlcache"
 	"github.com/alcash55/Portfolio/pkg/config"
 	"github.com/gin-gonic/gin"
@@ -36,7 +37,6 @@ const (
 	defaultBaseURL = "https://api.github.com"
 	repoOwner      = "alcash55"
 	repoName       = "Golem-Miners"
-	userAgent      = "alcash55-portfolio-backend"
 
 	// releaseTTL is how long a new game build can wait before the site sees
 	// it. It costs one authenticated GitHub call a minute at most.
@@ -79,6 +79,7 @@ type Handler struct {
 	latest *ttlcache.Cache[ghRelease]
 	pinned *ttlcache.Cache[ghRelease]
 	recent *ttlcache.Cache[[]ghRelease]
+	now    func() time.Time
 }
 
 // Option configures a Handler beyond its config.Config. Production code never
@@ -98,9 +99,7 @@ func WithHTTPClient(c *http.Client) Option {
 // WithNow overrides the clock the caches and the load limits use.
 func WithNow(now func() time.Time) Option {
 	return func(h *Handler) {
-		h.latest.SetNow(now)
-		h.pinned.SetNow(now)
-		h.recent.SetNow(now)
+		h.now = now
 		h.store.now = now
 	}
 }
@@ -119,13 +118,14 @@ func New(cfg config.Config, opts ...Option) *Handler {
 		dlClient: &http.Client{Timeout: downloadTimeout},
 		baseURL:  defaultBaseURL,
 		store:    newStore(),
-		latest:   ttlcache.New[ghRelease](releaseTTL, time.Now),
-		pinned:   ttlcache.New[ghRelease](releaseTTL, time.Now),
-		recent:   ttlcache.New[[]ghRelease](releaseTTL, time.Now),
+		now:      time.Now,
 	}
 	for _, opt := range opts {
 		opt(h)
 	}
+	h.latest = ttlcache.New[ghRelease](releaseTTL, h.now)
+	h.pinned = ttlcache.New[ghRelease](releaseTTL, h.now)
+	h.recent = ttlcache.New[[]ghRelease](releaseTTL, h.now)
 	return h
 }
 
@@ -228,7 +228,15 @@ func (h *Handler) GetFile(c *gin.Context) {
 			return
 		}
 	}
-	bf := b.files[name]
+	// Extraction fails unless the zip holds every file in fileOrder, so a
+	// miss here means fileOrder and served disagree. Answer it as the
+	// missing file it is rather than opening an empty path.
+	bf, ok := b.files[name]
+	if !ok {
+		log.Printf("golem: build %s has no %s", tag, name)
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
 
 	f, err := os.Open(bf.path)
 	if err != nil {
@@ -362,9 +370,7 @@ func (h *Handler) getJSON(path string, out any) error {
 	if err != nil {
 		return fmt.Errorf("building request: %w", err)
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Authorization", "Bearer "+h.cfg.GolemGHToken)
+	githubapi.SetHeaders(req, githubapi.AcceptJSON, h.cfg.GolemGHToken)
 
 	resp, err := h.client.Do(req)
 	if err != nil {

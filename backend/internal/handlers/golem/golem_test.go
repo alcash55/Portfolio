@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -731,6 +732,26 @@ func TestToken_NeverReachesTheStorageHostOrTheClient(t *testing.T) {
 	}
 }
 
+// GitHub redirects a download to a storage URL whose query is a signed, short
+// lived credential for a private release.
+func TestDownload_SignedStorageURLStaysOutOfTheLog(t *testing.T) {
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	gh := newFakeGitHub(t, makeRelease(t, spec{tag: tagB}))
+	gh.zipRedirect = "http://127.0.0.1:1/zip?sig=signed-secret"
+	e := newEnv(t, gh, nil)
+
+	wantStatus(t, e.get("/latest"), http.StatusBadGateway)
+	if !strings.Contains(logs.String(), "127.0.0.1:1") {
+		t.Errorf("log does not name the host that failed. Got:\n%s", logs.String())
+	}
+	if strings.Contains(logs.String(), "signed-secret") {
+		t.Errorf("log leaked the signed storage URL. Got:\n%s", logs.String())
+	}
+}
+
 func TestToken_IsNotSentToAnAssetURLOutsideTheAPIHost(t *testing.T) {
 	gh := newFakeGitHub(t, makeRelease(t, spec{tag: tagB}))
 	e := newEnv(t, gh, nil)
@@ -1056,5 +1077,18 @@ func TestParseSums(t *testing.T) {
 	}
 	if len(got) != 2 {
 		t.Errorf("parsed %d entries, want 2: %v", len(got), got)
+	}
+}
+
+// GetFile trusts that a build holds every name in served. Extraction
+// guarantees every name in fileOrder, so the two lists must match.
+func TestServedMatchesFileOrder(t *testing.T) {
+	if len(served) != len(fileOrder) {
+		t.Fatalf("served has %d names, fileOrder has %d; want the same set", len(served), len(fileOrder))
+	}
+	for _, name := range fileOrder {
+		if _, ok := served[name]; !ok {
+			t.Errorf("fileOrder lists %q but served does not", name)
+		}
 	}
 }

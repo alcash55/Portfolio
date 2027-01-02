@@ -117,7 +117,7 @@ func postFrom(router *gin.Engine, remoteAddr, xff string) *httptest.ResponseReco
 }
 
 // TestMiddleware_RotatingForgedXFF_StillGetsRateLimited is the regression
-// test for the bypass found in review: exhausting the bucket with a FIXED
+// for a real bypass: exhausting the bucket with a FIXED
 // X-Forwarded-For correctly returned 429, but rotating a new forged value
 // per request defeated the limiter completely (0 of 40 requests blocked),
 // because the old code keyed on gin's c.ClientIP(), which - with trusted
@@ -190,5 +190,65 @@ func TestMiddleware_DifferentRealClientsIndependent(t *testing.T) {
 	rec := postFrom(router, renderEdgeAddr, "forged-y, 203.0.113.12")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("a different real client (203.0.113.12): status = %d, want %d. One client's rate limit must not affect another, even with both behind forged prefixes", rec.Code, http.StatusOK)
+	}
+}
+
+// postLines sends one POST over a real connection with each value of xff on
+// its own X-Forwarded-For header line, and returns the status.
+func postLines(t *testing.T, url string, xff ...string) int {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, url+"/api/v1/contact", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range xff {
+		req.Header.Add("X-Forwarded-For", line)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+// A client can send its own X-Forwarded-For line and have the proxy add a
+// second one. Reading only the first line keys on the forged value, so these
+// requests go over real HTTP, where repeated lines survive parsing.
+func TestMiddleware_ForgedFirstXFFLine_StillGetsRateLimited(t *testing.T) {
+	const (
+		burst    = 5
+		attempts = 20
+		realIP   = "198.51.100.9"
+	)
+	tests := []struct {
+		name  string
+		lines func(i int) []string
+	}{
+		{"rotated first line", func(i int) []string { return []string{fmt.Sprintf("10.10.10.%d", i), realIP} }},
+		{"rotated list on the first line", func(i int) []string { return []string{fmt.Sprintf("1.1.1.1, 10.10.10.%d", i), realIP} }},
+		{"empty first line", func(int) []string { return []string{"", realIP} }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := New(Config{Rate: burst, Burst: burst, Window: time.Hour, StaleAfter: 2 * time.Hour})
+			server := httptest.NewServer(contactStyleRouter(l))
+			defer server.Close()
+
+			allowed := 0
+			for i := range attempts {
+				if postLines(t, server.URL, tt.lines(i)...) == http.StatusOK {
+					allowed++
+				}
+			}
+			if allowed != burst {
+				t.Errorf("%d requests from %s: %d allowed, want %d", attempts, realIP, allowed, burst)
+			}
+
+			// Another visitor behind the same proxy keeps a separate bucket.
+			if got := postLines(t, server.URL, tt.lines(0)[0], "203.0.113.12"); got != http.StatusOK {
+				t.Errorf("a different real client: status = %d, want %d", got, http.StatusOK)
+			}
+		})
 	}
 }

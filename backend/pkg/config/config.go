@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -33,14 +34,14 @@ var defaultProjectRepos = []string{
 }
 
 type Config struct {
-	WebhookURL     string   `env:"WEBHOOK_URL"`
-	Port           int      `env:"PORT"`
-	GHToken        string   `env:"GH_TOKEN"`
-	ResumeGHToken  string   `env:"RESUME_GH_TOKEN"`
-	GolemGHToken   string   `env:"GOLEM_GH_TOKEN"`
-	GolemPinTag    string   `env:"GOLEM_PIN_TAG"`
-	AllowedOrigins []string `env:"ALLOWED_ORIGINS"`
-	ProjectRepos   []string `env:"PROJECT_REPOS"`
+	WebhookURL     string
+	Port           int
+	GHToken        string
+	ResumeGHToken  string
+	GolemGHToken   string
+	GolemPinTag    string
+	AllowedOrigins []string
+	ProjectRepos   []string
 
 	// AllowAnyLocalhost is true when ALLOWED_ORIGINS was not set, which only
 	// happens in local development. Dev servers drift to another port when
@@ -89,8 +90,8 @@ func fromEnv() (Config, error) {
 		AllowAnyLocalhost: usingDefaultOrigins,
 	}
 
-	// GH_TOKEN is optional: the /api/v1/projects handler degrades to an
-	// unauthenticated call when it's empty rather than failing to boot. See
+	// GH_TOKEN is optional: with it empty, projects and ci-actions call
+	// GitHub without Authorization rather than failing to boot. See
 	// README.md's "Live resume data" and "Local development" sections for the
 	// full token setup.
 	//
@@ -103,8 +104,9 @@ func fromEnv() (Config, error) {
 	}
 	// GOLEM_GH_TOKEN also serves the public reads (projects, ci-actions,
 	// contributions), because a fine-grained PAT can always read public data.
-	// It wins over GH_TOKEN so a dead GH_TOKEN cannot break those routes. This
-	// stays after the resume fallback, which needs GH_TOKEN's own value.
+	// It wins over GH_TOKEN so one token covers every GitHub read when both
+	// are set, and only one needs rotating. This stays after the resume
+	// fallback, which needs GH_TOKEN's own value.
 	if cfg.GolemGHToken != "" {
 		cfg.GHToken = cfg.GolemGHToken
 	}
@@ -113,10 +115,8 @@ func fromEnv() (Config, error) {
 	if cfg.GolemPinTag != "" && !IsGolemTag(cfg.GolemPinTag) {
 		return Config{}, fmt.Errorf("GOLEM_PIN_TAG must look like webgl-v1.0.6-abc123, got %q", cfg.GolemPinTag)
 	}
-	for _, env := range []string{"WEBHOOK_URL"} {
-		if os.Getenv(env) == "" {
-			return Config{}, fmt.Errorf("%s is required", env)
-		}
+	if cfg.WebhookURL == "" {
+		return Config{}, errors.New("WEBHOOK_URL is required")
 	}
 
 	return cfg, nil

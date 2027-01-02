@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { CERTIFICATES, formatCompleted, formatDuration } from '~/content/people';
+import { CERTIFICATES, formatCompleted, formatDuration, type Certificate } from '~/content/people';
 import { Certificates } from './Certificates';
 import { renderInRouter } from './renderInRouter';
 import { nth } from '~/test/dom';
@@ -68,5 +68,38 @@ describe('Certificates', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next certificate' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous certificate' })).toBeInTheDocument();
+  });
+});
+
+describe('a course with no certificate image yet', () => {
+  const pending: Certificate = {
+    slug: 'pending-course',
+    title: 'Pending course',
+    teacher: 'Ada Example',
+    minutes: 90,
+    completed: '2026-12-01',
+  };
+  const withImage = nth(CERTIFICATES, 0);
+
+  it('keeps its row as plain text, with no link and no slide', async () => {
+    await renderInRouter(<Certificates certificates={[pending, withImage]} />);
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(nth(rows, 0)).toHaveTextContent('Pending course');
+    expect(nth(rows, 0)).toHaveTextContent('Ada Example, 1 hr 30 min, Dec 1, 2026');
+    expect(within(nth(rows, 0)).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(nth(rows, 1)).getByRole('link')).toBeInTheDocument();
+
+    const carousel = screen.getByRole('region', { name: 'Master.dev certificates' });
+    expect(within(carousel).getAllByRole('img')).toHaveLength(1);
+  });
+
+  it('drops the carousel when no course has an image', async () => {
+    await renderInRouter(<Certificates certificates={[pending]} />);
+    expect(
+      screen.queryByRole('region', { name: 'Master.dev certificates' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByRole('list')).toHaveTextContent('Pending course');
   });
 });

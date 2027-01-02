@@ -1,4 +1,4 @@
-import { expect, test, VIEWPORTS } from './fixtures';
+import { expect, nextFrames, sidewaysOverflow, test, VIEWPORTS } from './fixtures';
 
 test.describe('detail pages with JavaScript off', () => {
   test.use({ javaScriptEnabled: false, viewport: VIEWPORTS.desktop });
@@ -137,7 +137,8 @@ test.describe('reduced motion', () => {
     await page.goto('/');
     const video = page.locator('#clipper video');
     await video.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
+    // The observer that would start it reports within a frame of the scroll.
+    await nextFrames(page);
     expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
   });
 });
@@ -148,18 +149,25 @@ test.describe('layout at 320px', () => {
   for (const slug of ['clipper', 'golem-miners', 'ac-composite-actions', 'portfolio-website']) {
     test(`/projects/${slug} has no horizontal overflow`, async ({ page }) => {
       await page.goto(`/projects/${slug}`);
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
+      const overflow = await sidewaysOverflow(page);
       expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
     });
   }
 
   test('/experience/starbucks-store-health has no horizontal overflow', async ({ page }) => {
     await page.goto('/experience/starbucks-store-health');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
+    const overflow = await sidewaysOverflow(page);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+// The pill links used to stop wrapping here, before the column was wide enough for a long label.
+test.describe('layout at 768px', () => {
+  test.use({ viewport: { width: 768, height: 900 } });
+
+  test('/projects/portfolio-website has no horizontal overflow', async ({ page }) => {
+    await page.goto('/projects/portfolio-website');
+    const overflow = await sidewaysOverflow(page);
+    expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
   });
 });

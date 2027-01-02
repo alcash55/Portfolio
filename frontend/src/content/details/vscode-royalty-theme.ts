@@ -5,17 +5,17 @@ import { GH } from './constants';
 export const vscodeRoyaltyTheme: Detail = {
   slug: 'vscode-royalty-theme',
   kind: 'project',
-  name: 'VS Code Royalty Theme', // RV-01
+  name: 'VS Code Royalty Theme',
   summary:
-    'A VS Code color theme built from the colors of 16th to 19th century European royalty: white, gold and purple. Version 3 rebuilds it so every color it ships passes WCAG AA.', // RV-02
-  stack: 'VS Code, Node.js, JSON', // RV-03
+    'A VS Code color theme built from the colors of 16th to 19th century European royalty: white, gold and purple. Version 3 rebuilds it so every color it ships passes WCAG AA.',
+  stack: 'VS Code, Node.js, JSON',
   links: [
     {
       label: 'View the Marketplace listing',
       href: 'https://marketplace.visualstudio.com/items?itemName=Alcash55.royaltytheme',
     },
     { label: 'View on GitHub', href: `${GH}Royalty-VS-Code-Theme` },
-  ], // RV-04
+  ],
   media: {
     kind: 'reveal',
     src: '/media/royalty-vscode.mp4',
@@ -84,28 +84,28 @@ export const vscodeRoyaltyTheme: Detail = {
     alt: 'One palette module is the source of every color. A generator writes the theme JSON from it, replacing 2110 lines kept by hand. A contrast check measures 174 color pairs against the surface each one renders on and fails the build on any regression. The theme JSON is packaged for the VS Code Marketplace, where version 3.0.0 is not yet published, so that link is dashed.',
   },
   built: [
-    'v3.0.0 was an accessibility rebuild. Five of nine syntax colors were below WCAG AA against the editor background, with keywords at 2.96:1 and storage types at 2.45:1.', // RV-05
-    'The background was the cause, since nothing reaches AA against a mid-tone gray-purple. I moved it to a deep plum and rebuilt the palette on top. The theme JSON is now generated from one palette module instead of hand-maintained across 2110 lines.', // RV-06
+    'v3.0.0 was an accessibility rebuild. Five of nine syntax colors were below WCAG AA against the editor background, with keywords at 2.96:1 and storage types at 2.45:1.',
+    'The background was the cause, since nothing reaches AA against a mid-tone gray-purple. I moved it to a deep plum and rebuilt the palette on top. The theme JSON is now generated from one palette module instead of hand-maintained across 2110 lines.',
   ],
   stats: [
     {
       figure: '174 of 174',
       label:
-        'color pairs pass WCAG AA, and 158 pass AAA. `npm run check` fails the build on any regression.', // RV-07
+        'color pairs pass WCAG AA, and 158 pass AAA. `npm run check` fails the build on any regression.',
     },
     {
       figure: '8.1:1',
       label:
-        'contrast for keyword text and storage types against the editor background, up from below 3:1. AA asks for 4.5:1.', // RV-07a
+        'contrast for keyword text and storage types against the editor background, up from below 3:1. AA asks for 4.5:1.',
     },
     {
       figure: '241 to 43',
-      label: 'token rules, from per-language rules down to scope-level ones.', // RV-08
+      label: 'token rules, from per-language rules down to scope-level ones.',
     },
     {
       figure: '187',
       label:
-        'installs on the Visual Studio Marketplace. The listing still serves version 2.2.0, and v3.0.0 is on GitHub, not yet published.', // RV-10
+        'installs on the Visual Studio Marketplace. The listing still serves version 2.2.0, and v3.0.0 is on GitHub, not yet published.',
     },
   ],
 };

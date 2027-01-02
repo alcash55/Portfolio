@@ -37,6 +37,11 @@ describe('fetchContributions', () => {
       status: 200,
       body: { weeks: [{ start: '2026-11-08', days: [1, 'x'] }] },
     },
+    {
+      name: 'a week with a start that is not a date',
+      status: 200,
+      body: { weeks: [{ start: 'soon', days: [1] }] },
+    },
     { name: 'a week without a start', status: 200, body: { weeks: [{ days: [1] }] } },
   ])('gives null for $name', async ({ status, body }) => {
     await expect(

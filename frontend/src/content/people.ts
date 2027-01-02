@@ -1,12 +1,17 @@
-// Strings for the Experience, Education and Contact sections. Ids like EX-24
-// and MA-01 tag where each string came from. Where the written copy and the
-// approved design disagreed, the design won.
+// Strings for the Experience, Education and Contact sections. Where the written
+// copy and the approved design disagreed, the design won.
 
 import type { Certificate, ExperienceSpec, Photo } from './peopleTypes';
 
-export type { Certificate, ExperienceSpec, ExperienceWriteUp, FigSpec, Photo } from './peopleTypes';
+export type {
+  Certificate,
+  CertificateImage,
+  ExperienceSpec,
+  ExperienceWriteUp,
+  FigSpec,
+  Photo,
+} from './peopleTypes';
 
-// EX-02 to EX-23g.
 export const EXPERIENCE: readonly ExperienceSpec[] = [
   {
     id: 'experience',
@@ -19,11 +24,11 @@ export const EXPERIENCE: readonly ExperienceSpec[] = [
     reverse: true,
     more: [
       'Built the Portfolio Credit Analysis micro-frontend and its Go API from a Storybook spec, including ISO-specific bid-curve calculations.',
-      'Delivered the FTR mapping feature end to end, from mockups to Snowflake data model, retiring a recurring manual support burden.',
-      'Helped migrate the trading platform onto a Kubernetes-native function-as-a-service system running Go and Python plugins.',
-      'Built features across the catalog API and React UI of an internal developer portal, backed by a sync ETL pulling GitHub metadata into Snowflake.',
-      'Migrated core Beyond UI components from PrimeReact and PrimeFlex to shadcn/ui, and built solea.energy from an empty repository with SSR pre-rendering.',
-      'Supported 25+ traders, turning their requests into fixes and features, and led rollout of the v3 Excel-based submission tool.',
+      'Built the FTR mapping page and its Go API on existing Snowflake models, so traders manage their own mappings.',
+      'Stored versioned Go and Python function artifacts in MinIO for the team migration to a custom Kubernetes function-as-a-service system.',
+      'Added OpenAPI 3.x support to the submission APIs and built a docs pipeline that syncs their specs into the internal developer portal.',
+      'Rebuilt the shared navigation, footer and admin UI in shadcn/ui, and moved solea.energy from SharePoint to a static React and Vite site.',
+      'Shipped features for the React-based v3 Excel trade submission add-in, on a platform for an estimated 25+ traders.',
     ],
     stack: 'Go, TypeScript, React, Tailwind CSS, Snowflake, Grafana',
     fig: {
@@ -71,7 +76,7 @@ export const EXPERIENCE: readonly ExperienceSpec[] = [
   },
 ];
 
-// EX-24 and EX-25, with the photo carousel.
+// Education, with the photo carousel.
 export const EDUCATION = {
   id: 'education',
   n: 11,
@@ -127,7 +132,7 @@ export const EDUCATION = {
   photos: readonly Photo[];
 };
 
-const CERT_IMAGE = { width: 1400, height: 991 } as const;
+const CERT_SIZE = { width: 1400, height: 991 } as const;
 
 /** Master.dev certificates of completion, newest first. The images are the certificates as issued. */
 export const CERTIFICATES: readonly Certificate[] = [
@@ -137,8 +142,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Maximiliano Firtman',
     minutes: 7 * 60 + 57,
     completed: '2026-11-03',
-    src: '/images/certificates/basics-of-go.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/basics-of-go.webp', ...CERT_SIZE },
   },
   {
     slug: 'full-stack-fundamentals-v3',
@@ -146,8 +150,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Jem Young',
     minutes: 8 * 60 + 12,
     completed: '2026-10-19',
-    src: '/images/certificates/full-stack-fundamentals-v3.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/full-stack-fundamentals-v3.webp', ...CERT_SIZE },
   },
   {
     slug: 'claude-code',
@@ -155,8 +158,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Lydia Hallie',
     minutes: 60 + 56,
     completed: '2026-10-06',
-    src: '/images/certificates/claude-code.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/claude-code.webp', ...CERT_SIZE },
   },
   {
     slug: 'vite',
@@ -164,8 +166,7 @@ export const CERTIFICATES: readonly Certificate[] = [
     teacher: 'Steve Kinney',
     minutes: 4 * 60 + 10,
     completed: '2026-10-03',
-    src: '/images/certificates/vite.webp',
-    ...CERT_IMAGE,
+    image: { src: '/images/certificates/vite.webp', ...CERT_SIZE },
   },
 ];
 

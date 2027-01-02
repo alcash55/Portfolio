@@ -109,8 +109,8 @@ export default defineConfig([
     },
   },
 
-  // TanStack Router picks route files by path and each exports `Route`, so
-  // the export name can't match the file name.
+  // TanStack Router picks route files by path, and each exports `Route` next
+  // to its component, so the export name can't match the file name.
   {
     files: ['src/routes/**', 'src/test/**', '**/*.test.{ts,tsx}'],
     rules: {

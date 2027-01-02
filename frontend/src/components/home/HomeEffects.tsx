@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 
 const NO_PREFERENCE = '(prefers-reduced-motion: no-preference)';
 const REVEAL_BELOW_FOLD = 0.9;
-const HEADING_FOCUS_DELAY_MS = 0;
 
 /**
  * Section reveal. The server HTML carries no hidden state. Once script runs,
@@ -50,11 +49,14 @@ function headingFor(id: string): HTMLElement | null {
 function useInPageLinks() {
   useEffect(() => {
     const timers = new Set<number>();
-    const later = (fn: () => void, ms: number) => {
+    // This listener runs before the link's default action, the hash jump. A zero timeout
+    // runs after the jump, so focus moves once the page is where the link sent it. A
+    // microtask would still run before the jump.
+    const afterDefaultAction = (fn: () => void) => {
       const id = window.setTimeout(() => {
         timers.delete(id);
         fn();
-      }, ms);
+      });
       timers.add(id);
     };
 
@@ -70,7 +72,7 @@ function useInPageLinks() {
       if (url.origin !== window.location.origin || url.pathname !== window.location.pathname)
         return;
       const heading = url.hash ? headingFor(decodeURIComponent(url.hash.slice(1))) : null;
-      if (heading) later(() => heading.focus({ preventScroll: true }), HEADING_FOCUS_DELAY_MS);
+      if (heading) afterDefaultAction(() => heading.focus({ preventScroll: true }));
     };
 
     document.addEventListener('click', onClick, true);

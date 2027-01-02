@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { renderWithQuery } from '~/test/query';
 import { About } from './About';
 
 function figure(n: number): HTMLElement {
@@ -10,7 +11,7 @@ function figure(n: number): HTMLElement {
 
 describe('About', () => {
   it('is the page h1 and names its region', () => {
-    render(<About />);
+    renderWithQuery(<About />);
     const h1 = screen.getByRole('heading', {
       level: 1,
       name: 'Alex Cash builds the Go API and the page that reads it.',
@@ -22,20 +23,20 @@ describe('About', () => {
   });
 
   it('carries the bio and the availability line as text', () => {
-    render(<About />);
+    renderWithQuery(<About />);
     expect(screen.getByText(/^I'm a software engineer in Memphis, TN\./)).toBeInTheDocument();
     expect(screen.getByText("Let's work together.")).toBeInTheDocument();
   });
 
   it('sends Message Alex to the contact section', () => {
-    render(<About />);
+    renderWithQuery(<About />);
     expect(
       screen.getByRole('link', { name: 'Message Alex (goes to the contact form)' }),
     ).toHaveAttribute('href', '#contact');
   });
 
   it('opens the resume in a new tab and says so in its name', () => {
-    render(<About />);
+    renderWithQuery(<About />);
     const link = screen.getByRole('link', { name: 'View resume (PDF, opens in a new tab)' });
     expect(link).toHaveTextContent('View resume');
     expect(link).toHaveAttribute('href', '/resume');
@@ -44,7 +45,7 @@ describe('About', () => {
   });
 
   it('opens LinkedIn and GitHub in a new tab', () => {
-    render(<About />);
+    renderWithQuery(<About />);
     for (const [name, href] of [
       ['LinkedIn (opens in a new tab)', 'https://www.linkedin.com/in/alexander-cash/'],
       ['GitHub (opens in a new tab)', 'https://github.com/alcash55'],
@@ -56,7 +57,7 @@ describe('About', () => {
   });
 
   it('shows Joshua Tree and then Koda and Troy in one Fig 0 carousel', () => {
-    render(<About />);
+    renderWithQuery(<About />);
     const fig = figure(0);
     expect(within(fig).getByText('Photos')).toBeInTheDocument();
     expect(screen.queryByText('Fig 1')).not.toBeInTheDocument();

@@ -50,8 +50,9 @@ func (c *fakeClock) Advance(d time.Duration) {
 // assetFixture describes how the fake asset-download endpoint should respond
 // for one named asset.
 type assetFixture struct {
-	status int // defaults to http.StatusOK when zero
-	body   string
+	status   int // defaults to http.StatusOK when zero
+	body     string
+	redirect string // when set, the download redirects to this URL
 }
 
 // releaseFixture describes the fake "latest release" endpoint's response: its
@@ -118,6 +119,10 @@ func newFakeGitHub(t *testing.T, fx releaseFixture) (*httptest.Server, *fakeGitH
 			asset, ok := fx.assets[name]
 			if !ok {
 				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if asset.redirect != "" {
+				http.Redirect(w, r, asset.redirect, http.StatusFound)
 				return
 			}
 			status := asset.status
@@ -284,8 +289,7 @@ func TestGetResumeVariant_UnknownVariant_404(t *testing.T) {
 // --- response headers ---
 
 // TestGetResume_Headers proves a success response carries every header the
-// interface contract requires, including the release version the brief
-// added.
+// README's API table promises, including the release version.
 func TestGetResume_Headers(t *testing.T) {
 	server, _ := newFakeGitHub(t, singleAssetRelease("v2026.09.16", "backend.pdf", pdfFixture("backend")))
 	defer server.Close()
@@ -305,7 +309,7 @@ func TestGetResume_Headers(t *testing.T) {
 		t.Errorf("Content-Disposition = %q, want %q", got, want)
 	}
 	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "max-age=") {
-		t.Errorf("Cache-Control = %q, want it to set a max-age (short browser cache, per the interface contract)", got)
+		t.Errorf("Cache-Control = %q, want it to set a max-age (short browser cache)", got)
 	}
 	if got, want := rec.Header().Get("X-Resume-Version"), "v2026.09.16"; got != want {
 		t.Errorf("X-Resume-Version = %q, want %q (the release actually served)", got, want)
@@ -452,7 +456,7 @@ func TestGetResume_VariantsCacheIndependently(t *testing.T) {
 // TestGetResume_StaleOnFailure primes the cache with a good fetch, expires
 // it, then makes the upstream fail entirely, and asserts the handler serves
 // the previously cached PDF rather than a 502 - old data beats no data, and
-// this is also what covers a GitHub outage per the interface contract. It
+// this is also what covers a GitHub outage. It
 // stands in for every failure case here: fetchVariant reduces all of them
 // (no release, missing asset, a failed download, a non-PDF body) to a single
 // opaque error, so the cache's stale-wins behavior does not depend on which
@@ -500,7 +504,7 @@ func TestGetResume_StaleOnFailure(t *testing.T) {
 
 // --- defined failure cases ---
 //
-// The brief calls out four upstream failures that must each resolve to a
+// Four upstream failures must each resolve to a
 // defined status (502, the existing JSON error shape) rather than an
 // incidental one: no release published yet, a release missing the
 // requested variant's asset, an asset download that itself fails, and an
@@ -598,8 +602,7 @@ func TestGetResume_AssetDownloadFails_502(t *testing.T) {
 	}
 }
 
-// TestGetResume_AssetBodyNotPDF_502 covers the failure mode the brief calls
-// out by name: the asset endpoint answers 200 with a body that isn't a PDF
+// TestGetResume_AssetBodyNotPDF_502 covers the asset endpoint answers 200 with a body that isn't a PDF
 // (the shape GitHub returns when Accept isn't application/octet-stream).
 // The handler must reject it rather than serve JSON to a visitor as if it
 // were their resume.
@@ -672,8 +675,7 @@ func TestGetResume_TokenNeverLeaksOnFailure(t *testing.T) {
 	}
 }
 
-// TestGetResume_TokenNeverLeaksInLogs is the hard rule from the brief made
-// executable: with a token configured, every failure path's log output -
+// TestGetResume_TokenNeverLeaksInLogs: with a token configured, every failure path's log output -
 // resolving the release, selecting the asset, downloading it, the PDF check,
 // and the response headers a real upstream call would have carried - must
 // contain no part of the token. It runs each failure fixture against a
@@ -726,6 +728,27 @@ func TestGetResume_TokenNeverLeaksInLogs(t *testing.T) {
 	}
 }
 
+// GitHub redirects a download to a storage URL whose query is a signed, short
+// lived credential for a private release.
+func TestGetResume_SignedStorageURLStaysOutOfTheLog(t *testing.T) {
+	server, _ := newFakeGitHub(t, singleAssetRelease("v1", "fullstack.pdf",
+		assetFixture{redirect: "http://127.0.0.1:1/pdf?sig=signed-secret"}))
+	defer server.Close()
+
+	logs := captureLog(t)
+	rec := getResume(t, newTestRouter(New(testCfg(), WithBaseURL(server.URL))), "/api/v1/resume")
+
+	if rec.Code != http.StatusBadGateway {
+		t.Errorf("status = %d, want %d; body: %s", rec.Code, http.StatusBadGateway, rec.Body.String())
+	}
+	if !strings.Contains(logs.String(), "127.0.0.1:1") {
+		t.Errorf("log does not name the host that failed. Got:\n%s", logs.String())
+	}
+	if strings.Contains(logs.String(), "signed-secret") {
+		t.Errorf("log leaked the signed storage URL. Got:\n%s", logs.String())
+	}
+}
+
 // --- Authorization header ---
 
 // TestGetResume_AuthorizationHeader proves the Bearer token is sent on both
@@ -765,20 +788,75 @@ func TestGetResume_AuthorizationHeader(t *testing.T) {
 	}
 }
 
+// TestGetResume_AssetOffTheAPIHost_NeverReceivesTheToken proves the token only
+// goes where the base URL points. The release JSON is data from upstream, so
+// an asset URL on another host must be refused before any request is made.
+func TestGetResume_AssetOffTheAPIHost_NeverReceivesTheToken(t *testing.T) {
+	var otherHits int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&otherHits, 1)
+		w.Write([]byte("%PDF-v1"))
+	}))
+	defer other.Close()
+
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"tag_name":"v2026.09.16","assets":[{"name":"fullstack.pdf","url":%q}]}`, other.URL+"/steal.pdf")
+	}))
+	defer api.Close()
+
+	logs := captureLog(t)
+	h := New(testCfg(), WithBaseURL(api.URL))
+	router := newTestRouter(h)
+
+	rec := getResume(t, router, "/api/v1/resume")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("asset on another host: status = %d, want %d; body: %s", rec.Code, http.StatusBadGateway, rec.Body.String())
+	}
+	if got := atomic.LoadInt32(&otherHits); got != 0 {
+		t.Errorf("asset on another host: other host received %d requests, want 0", got)
+	}
+	if got := logs.String(); !strings.Contains(got, "stage=download_asset") {
+		t.Errorf("asset on another host: log output = %q, want it to contain %q", got, "stage=download_asset")
+	}
+}
+
+// TestGetResume_OversizedAsset_502 proves a runaway asset is cut off instead
+// of being read into memory whole.
+func TestGetResume_OversizedAsset_502(t *testing.T) {
+	body := "%PDF-" + strings.Repeat("x", maxPDFBytes)
+	fx := singleAssetRelease("v2026.09.16", "fullstack.pdf", assetFixture{body: body})
+	server, _ := newFakeGitHub(t, fx)
+	defer server.Close()
+
+	logs := captureLog(t)
+	h := New(testCfg(), WithBaseURL(server.URL))
+	router := newTestRouter(h)
+
+	rec := getResume(t, router, "/api/v1/resume")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("asset over %d bytes: status = %d, want %d", maxPDFBytes, rec.Code, http.StatusBadGateway)
+	}
+	if got := logs.String(); !strings.Contains(got, "stage=download_asset") {
+		t.Errorf("oversized asset: log output = %q, want it to contain %q", got, "stage=download_asset")
+	}
+}
+
 // --- hung upstream ---
 
 // TestGetResume_HungUpstreamDoesNotHangTheEndpoint proves a hung upstream
 // request eventually resolves with a 502 rather than blocking indefinitely,
 // thanks to the client's timeout.
 func TestGetResume_HungUpstreamDoesNotHangTheEndpoint(t *testing.T) {
-	const (
-		clientTimeout = 20 * time.Millisecond
-		serverDelay   = 300 * time.Millisecond // far longer than clientTimeout, finite so Close() can return
-	)
+	const clientTimeout = 20 * time.Millisecond
+	// The handler blocks until the test ends. release is closed before
+	// server.Close runs (defers run last-in first-out), since Close waits
+	// for in-flight handlers.
+	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(serverDelay)
+		<-release
 	}))
 	defer server.Close()
+	defer close(release)
 
 	h := New(testCfg(), WithBaseURL(server.URL), WithHTTPClient(&http.Client{Timeout: clientTimeout}))
 	router := newTestRouter(h)
@@ -865,11 +943,10 @@ func TestGetResume_SingleFlight_ColdCache(t *testing.T) {
 type statusResponse struct {
 	TokenConfigured bool `json:"tokenConfigured"`
 	Variants        map[string]struct {
-		Cached            bool    `json:"cached"`
-		ReleaseTag        string  `json:"releaseTag"`
-		LastSuccessAt     *string `json:"lastSuccessAt"`
-		LastFailureReason string  `json:"lastFailureReason"`
-		LastFailureAt     *string `json:"lastFailureAt"`
+		Cached        bool    `json:"cached"`
+		ReleaseTag    string  `json:"releaseTag"`
+		LastSuccessAt *string `json:"lastSuccessAt"`
+		LastFailureAt *string `json:"lastFailureAt"`
 	} `json:"variants"`
 }
 
@@ -1000,11 +1077,8 @@ func TestGetResumeStatus_ReflectsFailureEvenWhenCacheServesStale(t *testing.T) {
 
 	_, body := getStatus(t, router)
 	fullstack := body.Variants["fullstack"]
-	if fullstack.LastFailureReason == "" {
-		t.Errorf("fullstack.last_failure_reason is empty, want the masked refresh failure recorded even though the request itself got a stale 200")
-	}
 	if fullstack.LastFailureAt == nil || *fullstack.LastFailureAt == "" {
-		t.Errorf("fullstack.last_failure_at = %v, want a populated timestamp", fullstack.LastFailureAt)
+		t.Errorf("fullstack.lastFailureAt = %v, want the masked refresh failure timestamped even though the request itself got a stale 200", fullstack.LastFailureAt)
 	}
 	// The stale cache entry itself must be untouched by the failed refresh.
 	if !fullstack.Cached || fullstack.ReleaseTag != "v2026.09.16" {
@@ -1012,20 +1086,25 @@ func TestGetResumeStatus_ReflectsFailureEvenWhenCacheServesStale(t *testing.T) {
 	}
 }
 
-// TestGetResumeStatus_UnconfiguredTokenRecordsAFailureReason proves the
-// no-token case shows up in last_failure_reason too, distinguishable from an
-// upstream failure by its text, so the diagnostic alone (without checking
-// the response status of a real GET) answers "is this misconfigured".
-func TestGetResumeStatus_UnconfiguredTokenRecordsAFailureReason(t *testing.T) {
-	cfg := config.Config{ResumeGHToken: ""}
-	h := New(cfg)
+// TestGetResumeStatus_ReportsNoFailureDetail proves the public status route
+// says a refresh failed and when, but not why: the reason names the stage
+// and GitHub's status, which belongs in the server log only.
+func TestGetResumeStatus_ReportsNoFailureDetail(t *testing.T) {
+	h := New(config.Config{ResumeGHToken: ""})
 	router := newTestRouter(h)
 
 	getResume(t, router, "/api/v1/resume")
 
-	_, body := getStatus(t, router)
-	reason := body.Variants["fullstack"].LastFailureReason
-	if !strings.Contains(reason, "not_configured") {
-		t.Errorf("fullstack.last_failure_reason = %q, want it to name the not_configured case", reason)
+	rec, body := getStatus(t, router)
+	if body.TokenConfigured {
+		t.Error("tokenConfigured = true, want false with no token set")
+	}
+	if at := body.Variants["fullstack"].LastFailureAt; at == nil || *at == "" {
+		t.Errorf("fullstack.lastFailureAt = %v, want the failed fetch timestamped", at)
+	}
+	for _, detail := range []string{"lastFailureReason", "stage=", "not_configured"} {
+		if strings.Contains(rec.Body.String(), detail) {
+			t.Errorf("status body contains %q, want no failure detail. Body: %s", detail, rec.Body.String())
+		}
 	}
 }

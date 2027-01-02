@@ -2,7 +2,7 @@
 // is a row of the copy deck. Two kinds of row are left out on purpose:
 //   - Comp-only placeholders: the pending-domain note and the publish-pending marker.
 //     Each has a production fallback, applied here.
-//   - The test-count stat (PD-16) is not typed here. Its numbers come from the test
+//   - The test-count stat is not typed here. Its numbers come from the test
 //     runners through scripts/generate-site-stats.mjs, and the stat is dropped when the
 //     build could not read them.
 import { acCompositeActions } from './details/ac-composite-actions';
@@ -61,7 +61,7 @@ export function getDetail(slug: string): Detail | undefined {
   return isDetailSlug(slug) ? DETAILS[slug] : undefined;
 }
 
-/** The next page in the same list (PD-17), or null at the end of it. */
+/** The next page in the same list, or null at the end of it. */
 export function nextAfter(slug: DetailSlug): Detail | null {
   const list: readonly DetailSlug[] =
     DETAILS[slug].kind === 'project' ? PROJECT_SLUGS : EXPERIENCE_SLUGS;

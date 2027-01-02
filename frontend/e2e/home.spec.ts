@@ -1,4 +1,4 @@
-import { expect, test, VIEWPORTS } from './fixtures';
+import { expect, sidewaysOverflow, test, VIEWPORTS } from './fixtures';
 import { CHAPTER_COUNT, PROJECT_CHAPTERS } from '../src/content/home';
 
 test.describe('home, server HTML', () => {
@@ -106,7 +106,9 @@ test.describe('home, chapter index', () => {
       .click();
     await expect(page.locator('#ctr b')).toHaveText('13');
     await page.locator('#ctr').click();
-    await expect(page.locator('.cidx a[aria-current]')).toHaveAttribute('data-n', '13');
+    await expect(
+      page.getByRole('dialog', { name: 'Chapters' }).locator('a[aria-current]'),
+    ).toHaveAttribute('data-n', '13');
   });
 });
 
@@ -170,9 +172,7 @@ test.describe('home, narrow screens', () => {
     test(`does not scroll sideways at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
+      const overflow = await sidewaysOverflow(page);
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }

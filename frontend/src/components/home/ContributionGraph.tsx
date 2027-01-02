@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { API_KEYS, apiRead } from '~/lib/apiReads';
 import { apiUrl } from '~/lib/apiUrl';
 import {
   fetchContributions,
@@ -16,7 +18,8 @@ const loadFromApi: LoadWeeks = () =>
   // Wrapped so the call keeps `window` as its receiver.
   fetchContributions({ fetch: (input, init) => fetch(input, init), apiUrl: apiUrl() });
 
-// A cold Render API wakes in about 12 seconds. After this long the caption says so.
+// A cold Render API takes a while to wake, and the free tier sleeps often. After this long the
+// caption says so.
 const SLOW_AFTER_MS = 4_000;
 
 const BLOCK = 'mt-[22px] max-w-[360px]';
@@ -53,29 +56,24 @@ interface Contributions {
 }
 
 function useContributions(load: LoadWeeks): Contributions {
-  const [state, setState] = useState<State>('loading');
-  const [slow, setSlow] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
-    void load().then((weeks) => {
-      if (!live) return;
-      clearTimeout(timer);
-      setState((weeks && summarize(weeks)) ?? 'failed');
-    });
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [load, attempt]);
+  const query = useQuery(apiRead(API_KEYS.contributions, load));
+  const summary = useMemo(() => (query.data ? summarize(query.data) : null), [query.data]);
+  // Pending covers the server render and the first browser render, before the query starts.
+  // A retry fetches while the old empty answer is still held, and reads as loading again.
+  const state: State = summary ?? (query.isPending || query.isFetching ? 'loading' : 'failed');
+  const loading = state === 'loading';
 
-  const retry = () => {
-    setSlow(false);
-    setState('loading');
-    setAttempt((n) => n + 1);
-  };
-  return { state, slow, retry };
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [loading]);
+
+  return { state, slow, retry: () => void query.refetch() };
 }
 
 function Squares({ weeks }: { weeks: readonly ContributionWeek[] }): ReactElement {

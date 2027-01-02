@@ -146,3 +146,82 @@ func TestState_RecordsFailureEvenWhenStaleMasksIt(t *testing.T) {
 		t.Errorf("State after recovery = %+v, want value \"v2\" and the earlier failure kept", s)
 	}
 }
+
+func TestGet_FailedRefreshWaitsBeforeRetrying(t *testing.T) {
+	clk := newClock()
+	c := New[string](time.Hour, clk.Now)
+	var calls atomic.Int32
+	fail := func() (string, error) { calls.Add(1); return "", errors.New("upstream down") }
+
+	if _, _, err := c.Get(fail); err == nil {
+		t.Fatal("cold failure: got nil error, want the refresh error")
+	}
+	for range 5 {
+		if _, _, err := c.Get(fail); err == nil {
+			t.Fatal("inside the retry window: got nil error, want the last refresh error")
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("refresh calls inside the retry window = %d, want 1", got)
+	}
+
+	clk.Advance(maxRetryAfter)
+	v, _, err := c.Get(func() (string, error) { calls.Add(1); return "back", nil })
+	if err != nil || v != "back" {
+		t.Fatalf("after the retry window: got (%q, %v), want (\"back\", nil)", v, err)
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("refresh calls after the retry window = %d, want 2", got)
+	}
+}
+
+func TestGet_FailedRefreshServesStaleWithoutRetrying(t *testing.T) {
+	clk := newClock()
+	c := New[string](time.Hour, clk.Now)
+	if _, _, err := c.Get(func() (string, error) { return "v1", nil }); err != nil {
+		t.Fatal(err)
+	}
+	clk.Advance(time.Hour)
+	var calls atomic.Int32
+	fail := func() (string, error) { calls.Add(1); return "", errors.New("upstream down") }
+	for range 5 {
+		v, stale, err := c.Get(fail)
+		if v != "v1" || !stale || err != nil {
+			t.Fatalf("got (%q, stale=%v, %v), want (\"v1\", stale=true, nil)", v, stale, err)
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("refresh calls during the outage = %d, want 1", got)
+	}
+}
+
+func TestGet_PanickingRefreshReleasesTheCache(t *testing.T) {
+	clk := newClock()
+	c := New[string](time.Hour, clk.Now)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("refresh panic was swallowed, want it re-raised to the leader")
+			}
+		}()
+		c.Get(func() (string, error) { panic("boom") })
+	}()
+
+	if st := c.State(); !errors.Is(st.LastFailure, errRefreshPanicked) {
+		t.Fatalf("LastFailure after a panic = %v, want errRefreshPanicked", st.LastFailure)
+	}
+	clk.Advance(maxRetryAfter)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		v, _, err := c.Get(func() (string, error) { return "ok", nil })
+		if err != nil || v != "ok" {
+			t.Errorf("Get after a panic: got (%q, %v), want (\"ok\", nil)", v, err)
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Get after a panicking refresh hung: inflight was never cleared")
+	}
+}
